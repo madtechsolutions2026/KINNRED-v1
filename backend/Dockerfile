@@ -47,6 +47,8 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build /app/scripts/start-railway.cjs ./scripts/start-railway.cjs
+# Creates/resets admin-dashboard accounts from the Railway console (D-077).
+COPY --from=build /app/scripts/create-admin.js ./scripts/create-admin.js
 
 USER nodejs
 EXPOSE 3000
