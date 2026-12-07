@@ -11,6 +11,7 @@ import { Queue } from 'bullmq';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BlocksService } from '../../common/blocks/blocks.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { APP_CONFIG } from '../../config/config.module';
 import { generatePublicShortId } from '../../common/ids/public-short-id';
 import {
@@ -112,6 +113,7 @@ export class CirclesService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(REALTIME) private readonly realtime: Realtime,
     @InjectQueue(QUEUES.SCHEDULING) private readonly scheduling: Queue,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -745,13 +747,20 @@ export class CirclesService {
         scheduledFor.getTime() - now,
       );
     } else {
-      // Live now — fan out immediately. (S10 will also enqueue push here.)
+      // Live now — fan out immediately, and push to members (S10, D-076).
       await this.fanOutToMembers(
         circle.id,
         userId,
         RealtimeEvent.CIRCLE_POST_NEW,
         this.postEventPayload(circle.publicShortId, post),
       );
+      await this.notifications.enqueue({
+        kind: 'CIRCLE_POST',
+        circleId: circle.id,
+        actorId: userId,
+        postId: post.id,
+        reminder: false,
+      });
     }
 
     if (reminderAt !== null) {
@@ -956,6 +965,13 @@ export class CirclesService {
       RealtimeEvent.CIRCLE_POST_NEW,
       this.postEventPayload(post.circle.publicShortId, post),
     );
+    await this.notifications.enqueue({
+      kind: 'CIRCLE_POST',
+      circleId: post.circle.id,
+      actorId: post.authorId,
+      postId,
+      reminder: false,
+    });
     this.logger.log(`Scheduled post ${postId} published`);
   }
 
@@ -979,6 +995,13 @@ export class CirclesService {
       RealtimeEvent.CIRCLE_POST_REMINDER,
       this.postEventPayload(post.circle.publicShortId, post),
     );
+    await this.notifications.enqueue({
+      kind: 'CIRCLE_POST',
+      circleId: post.circle.id,
+      actorId: post.authorId,
+      postId,
+      reminder: true,
+    });
     this.logger.log(`Reminder fired for post ${postId}`);
   }
 

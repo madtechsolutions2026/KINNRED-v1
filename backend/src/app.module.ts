@@ -14,6 +14,8 @@ import { VerificationModule } from './modules/verification/verification.module';
 import { PingsModule } from './modules/pings/pings.module';
 import { GridModule } from './modules/grid/grid.module';
 import { PlansModule } from './modules/plans/plans.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { CirclesModule } from './modules/circles/circles.module';
 import { VisibilityModule } from './common/visibility/visibility.module';
 import { BlocksModule } from './common/blocks/blocks.module';
@@ -70,6 +72,8 @@ import type { AppConfig } from './config/env.schema';
     // modules/pings so common/domain layering holds.
     RealtimeModule,
 
+    NotificationsModule,
+
     HealthModule,
     AuthModule,
     MediaModule,
@@ -79,6 +83,7 @@ import type { AppConfig } from './config/env.schema';
     GridModule,
     CirclesModule,
     PlansModule,
+    AdminModule,
   ],
   providers: [
     {

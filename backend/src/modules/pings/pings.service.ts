@@ -11,6 +11,7 @@ import {
 import { Redis } from 'ioredis';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BlocksService } from '../../common/blocks/blocks.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   REALTIME,
   RealtimeEvent,
@@ -37,6 +38,7 @@ export class PingsService {
     @Inject(REALTIME) private readonly realtime: Realtime,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -121,6 +123,13 @@ export class PingsService {
       from: await this.counterpartOf(fromId),
       openingMessage: openingMessage ?? null,
       createdAt: ping.createdAt,
+    });
+
+    await this.notifications.enqueue({
+      kind: 'PING_RECEIVED',
+      recipientId: target.id,
+      actorId: fromId,
+      pingId: ping.id,
     });
 
     this.logger.log(`Ping ${ping.id}: ${fromId} -> ${target.id}`);
@@ -233,6 +242,13 @@ export class PingsService {
       pingId: updated.id,
       by: await this.counterpartOf(userId),
       decidedAt: updated.decidedAt,
+    });
+
+    await this.notifications.enqueue({
+      kind: 'PING_ACCEPTED',
+      recipientId: ping.fromId,
+      actorId: userId,
+      pingId: ping.id,
     });
 
     this.logger.log(`Ping ${ping.id} accepted by ${userId}`);
@@ -550,6 +566,13 @@ export class PingsService {
       from: await this.counterpartOf(userId),
       body: message.body,
       sentAt: message.sentAt,
+    });
+
+    await this.notifications.enqueue({
+      kind: 'MESSAGE_NEW',
+      recipientId: otherId,
+      actorId: userId,
+      pingId: ping.id,
     });
 
     return {

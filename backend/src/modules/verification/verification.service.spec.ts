@@ -1,4 +1,4 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { VerificationService } from './verification.service';
 import { VerificationState } from '../../generated/prisma/enums';
 import type { KycProvider } from './kyc/kyc-provider.interface';
@@ -77,10 +77,17 @@ describe('VerificationService — webhook guards', () => {
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
     };
 
-    service = new VerificationService(prisma as unknown as PrismaService, kyc, {
-      KYC_WEBHOOK_SECRET: ADMIN_SECRET,
-      KYC_REQUEST_TTL_HOURS: 24,
-    } as unknown as AppConfig);
+    service = new VerificationService(
+      prisma as unknown as PrismaService,
+      kyc,
+      {
+        KYC_WEBHOOK_SECRET: ADMIN_SECRET,
+        KYC_REQUEST_TTL_HOURS: 24,
+      } as unknown as AppConfig,
+      {
+        enqueue: jest.fn().mockResolvedValue(undefined),
+      } as never,
+    );
   });
 
   describe('guard 1 — signature', () => {
@@ -280,22 +287,6 @@ describe('VerificationService — webhook guards', () => {
     it('returns how many it expired', async () => {
       prisma.verificationRequest.updateMany.mockResolvedValue({ count: 3 });
       await expect(service.sweepExpired()).resolves.toBe(3);
-    });
-  });
-
-  describe('assertAdmin', () => {
-    it('accepts the configured token', () => {
-      expect(() => service.assertAdmin(ADMIN_SECRET)).not.toThrow();
-    });
-
-    it.each([
-      ['undefined', undefined],
-      ['empty', ''],
-      ['wrong', 'nope'],
-      ['a prefix of the real token', ADMIN_SECRET.slice(0, -1)],
-      ['the real token plus a suffix', `${ADMIN_SECRET}x`],
-    ])('rejects %s', (_label, token) => {
-      expect(() => service.assertAdmin(token)).toThrow(ForbiddenException);
     });
   });
 });

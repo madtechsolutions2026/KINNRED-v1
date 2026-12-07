@@ -239,16 +239,51 @@ describe('GridService', () => {
         'internal-cuid-1',
       ]);
     });
-    it('paginates globally by public id without resolving a distance cursor', async () => {
+    it('orders nearest first even without a radius (D-075)', async () => {
       prisma.$queryRaw.mockResolvedValue([row()]);
+      await service.nearby('viewer', new NearbyQueryDto());
+      expect(queryText()).toContain(
+        'ORDER BY "distanceMeters" ASC NULLS LAST, u.id ASC',
+      );
+      expect(queryText()).not.toContain('public_short_id ASC');
+    });
+    it('pages the global view with a server-resolved distance boundary', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { user_id: 'cursor-user', distance_meters: 4200 },
+        ])
+        .mockResolvedValueOnce([row()]);
       await service.nearby(
         'viewer',
         Object.assign(new NearbyQueryDto(), { cursor: 'last-public-id' }),
       );
-      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-      expect(queryText()).toContain('u.public_short_id >');
-      expect(queryText()).toContain('ORDER BY u.public_short_id ASC');
-      expect(sqlOf(prisma.$queryRaw).values).toContain('last-public-id');
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      // The cursor stays a public short id; the distance is re-derived here.
+      expect(sqlOf(prisma.$queryRaw, 0).values).toContain('last-public-id');
+      const page = sqlOf(prisma.$queryRaw, 1);
+      expect(page.values).toContain(4200);
+      expect(page.values).toContain('cursor-user');
+      // Located users after the boundary, then everyone without a location.
+      expect(page.strings.join(' ')).toContain('IS NULL');
+    });
+    it('continues through location-less profiles by id once past the located ones', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { user_id: 'no-loc-user', distance_meters: null },
+        ])
+        .mockResolvedValueOnce([row({ distanceMeters: null })]);
+      await service.nearby(
+        'viewer',
+        Object.assign(new NearbyQueryDto(), { cursor: 'nolocpublic' }),
+      );
+      const page = sqlOf(prisma.$queryRaw, 1);
+      expect(page.values).toContain('no-loc-user');
+      expect(page.values).not.toContain(null);
+    });
+    it('never shows suspended users', async () => {
+      prisma.$queryRaw.mockResolvedValue([row()]);
+      await service.nearby('viewer', new NearbyQueryDto());
+      expect(queryText()).toContain('u.suspended_at IS NULL');
     });
   });
 
@@ -434,7 +469,9 @@ describe('GridService', () => {
 
       // Three hand-written copies of the distance expression is how the
       // ordering silently stops matching the reported bucket.
-      expect(sql).toContain('ORDER BY "distanceMeters" ASC, u.id ASC');
+      expect(sql).toContain(
+        'ORDER BY "distanceMeters" ASC NULLS LAST, u.id ASC',
+      );
     });
   });
 

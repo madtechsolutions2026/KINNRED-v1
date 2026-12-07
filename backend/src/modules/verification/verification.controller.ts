@@ -5,7 +5,6 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
-  Param,
   Post,
   Req,
 } from '@nestjs/common';
@@ -17,7 +16,6 @@ import {
 } from '@nestjs/swagger';
 import { VerificationService } from './verification.service';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
-import { AdminDecisionDto } from './dto/admin-decision.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import type { RawBodyRequest } from '@nestjs/common';
@@ -81,28 +79,7 @@ export class VerificationController {
     return this.verification.handleWebhook(raw, signature, payload);
   }
 
-  /**
-   * Manual decision, for when no vendor is wired or a case needs review.
-   *
-   * @Public() at the guard level because an operator is not a Kinnred user,
-   * but it is NOT unauthenticated — it requires the admin token. Marked
-   * excluded from Swagger so the public schema does not advertise it.
-   */
-  @Public()
-  @Post(':requestId/decide')
-  @HttpCode(HttpStatus.OK)
-  @ApiExcludeEndpoint()
-  decide(
-    @Param('requestId') requestId: string,
-    @Headers('x-admin-token') adminToken: string | undefined,
-    @Body() dto: AdminDecisionDto,
-  ) {
-    this.verification.assertAdmin(adminToken);
-    return this.verification.adminDecide(
-      requestId,
-      dto.outcome,
-      dto.reason,
-      dto.actor ?? 'unknown',
-    );
-  }
+  // The manual-decision endpoint (shared x-admin-token) moved to the admin
+  // API — POST /admin/verification/:id/decide, behind a named admin login
+  // (DECISIONS.md D-077).
 }

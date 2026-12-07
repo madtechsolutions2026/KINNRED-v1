@@ -198,6 +198,14 @@ export class AuthService {
       };
     }
 
+    // Suspended by a platform admin (D-077). Said plainly: unlike a block,
+    // the account holder is entitled to know their own account is suspended.
+    if (user.suspendedAt) {
+      throw new ForbiddenException(
+        'This account has been suspended. Contact support if you think this is a mistake.',
+      );
+    }
+
     const session = await this.tokens.createSession(user.id, deviceLabel);
     this.logger.log(`Login for user ${user.id}`);
     return { status: 'authenticated', session, userId: user.id };

@@ -87,7 +87,11 @@ export function useGrid() {
         );
         return;
       }
-      if (requestId === requestIdRef.current && !keepResults)
+      // Always reload once the fresh position is stored: the Grid is ordered
+      // nearest-first, so a list fetched before this point is ranked against
+      // the previous location (or none). `keepResults` only means a failed
+      // location update must not replace the list already on screen.
+      if (requestId === requestIdRef.current)
         await fetchFirstPage(f, requestId);
     },
     [fetchFirstPage],

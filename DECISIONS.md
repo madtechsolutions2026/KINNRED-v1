@@ -2099,3 +2099,90 @@ inside the available area, message inputs keep a bounded multiline height, and t
 custom floating tab bar hides while the native keyboard is visible. Existing
 forms and post/filter sheets use the same native behavior. No native dependency
 or manifest change is needed, so the fix can ship through the preview update channel.
+
+
+## D-075 — The Grid is nearest-first in every mode (2026-12-07)
+
+Owner asked for the Grid to show how close people are, closest first. D-073 made
+"All distances" the default but ordered it by public ID, so the default view was
+effectively random order with distance labels. Both modes now share one ordering:
+`distance ASC NULLS LAST, u.id ASC`, where distance is measured to the target's
+FUZZED point from the viewer's stored position. Profiles without a saved location
+(or every profile, when the viewer has none) follow, by id.
+
+The cursor stays a public short id (D-054); the boundary distance is re-derived
+server-side, and a NULL boundary is its own keyset case because `>` against NULL
+is never true. Ranking reveals nothing finer than the 1 km label already does:
+it is computed from the same fuzzed point. The radius filter is unchanged (fixed
+values only). The mobile client now reloads page one after its location write
+succeeds, so the first list is ranked against the fresh position, not the last one.
+
+
+## D-076 — Push notifications (S10) via the Expo push service (2026-12-07)
+
+**Delivery:** the app is Expo (EAS builds/updates), so tokens are Expo push tokens
+and the worker sends through Expo's push API, which fronts FCM and APNs. One token
+type, one API, no Firebase Admin SDK on the server. The adapter sits behind
+`PUSH_PROVIDER` (`log` | `expo`, default `log`), mirroring the KYC seam. Rejected:
+direct FCM/APNs — two credentials and two code paths for no product benefit yet.
+Revisit if Expo's service becomes a reliability or quota problem.
+
+**Jobs carry references, not text.** The worker composes title/body at send time
+from fresh rows, so renames, deletions and new blocks are honoured, and no message
+content ever sits in Redis.
+
+**Re-checked at send time:** blocks either way between actor and recipient
+(CLAUDE.md §2.5 names notifications explicitly), suspended actors/recipients
+(D-077), and whether the ping/post/plan still exists.
+
+**Lock-screen rule:** a push is readable by anyone holding the phone. Pushes never
+carry message bodies, ping opening messages, photos, or an INCOGNITO circle's
+name ("Your circle"). They say who did what; the app shows content once unlocked.
+
+**Device tokens are globally unique and MOVE on re-registration.** A second
+account signing in on the same phone takes the token over, so the previous account
+stops receiving pushes on a device it no longer holds. Logout unregisters; dead
+tokens (`DeviceNotRegistered`) are pruned by the worker.
+
+**Triggers:** ping received/accepted, 1:1 message, circle post (live, scheduled,
+reminder), plan join request and decision, verification decided. **Not built:**
+circle group-chat pushes (one push per message per member is noisy and costly —
+needs batching/muting first), per-user notification settings, quiet hours.
+At most one retry per push job: a retried batch can re-deliver, and a duplicate
+push is worse than a missing one in a chat app.
+
+
+## D-077 — Admin identity model and dashboard (2026-12-07)
+
+Closes the open decision from D-039: the shared `x-admin-token` endpoint
+(`POST /verification/:id/decide`) is **removed**. In its place:
+
+- `AdminUser` — a separate table from `User`, email + scrypt password, roles
+  `OWNER` / `MODERATOR`. Admins are not app users and never appear in the Grid.
+- Admin sessions are JWTs signed with `ADMIN_JWT_SECRET` — a different secret from
+  `JWT_SECRET` (enforced at boot) — with `typ: "admin"`, 8h, non-refreshable. An app
+  token cannot pass the admin guard and vice versa. The guard re-reads the admin
+  row on every request, so disabling an admin or changing a role is immediate.
+- Unset `ADMIN_JWT_SECRET` is allowed outside production and makes the admin API
+  answer 503; it is required when `APP_STAGE=production`. Chosen so existing
+  local/staging `.env` files keep booting.
+- Every admin write records an `AdminAuditLog` row in the same transaction.
+- The first owner is created with `npm run admin:create` (prints a one-time
+  password); later admins from the dashboard, so their creation is audited.
+  At least one active owner must always remain.
+
+**User suspension:** `User.suspendedAt`. Suspending revokes all refresh-token
+families (`ADMIN_ACTION`) and deletes push devices in one transaction; sign-in and
+refresh are refused, the Grid hides the user, pushes skip them. Already-issued
+access tokens live out `JWT_ACCESS_TTL` (15 min) — the global guard stays stateless.
+Unlike a block, the account holder is told their account is suspended.
+
+**What the dashboard deliberately cannot see:** photos (profile or KYC), exact
+locations, message content, full phone numbers (masked to the last four digits).
+Each would be a new access path to data CLAUDE.md §2.1/§2.2/§2.4 protects, and
+needs the owner's explicit sign-off. Verification review therefore decides on
+account history until a real KYC vendor is wired.
+
+**Frontend:** `admin/` — Vite + React static site, talks only to `/api/v1/admin`.
+Its origin must be listed in `CORS_ORIGINS`.
+

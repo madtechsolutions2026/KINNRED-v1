@@ -39,6 +39,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#FF1A53"
+        }
+      ],
       "expo-status-bar",
       "expo-font",
       "expo-splash-screen",

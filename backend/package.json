@@ -24,6 +24,8 @@
     "db:reset": "prisma migrate reset",
     "//storage": "Creates the media + KYC buckets. Works against MinIO locally and Cloudflare R2 in production - same script, different STORAGE_* env vars (D-026).",
     "storage:init": "node scripts/ensure-buckets.js",
+    "//admin": "Creates the first admin-dashboard owner, or resets an admin password. Needs `npm run build` first (D-077).",
+    "admin:create": "node scripts/create-admin.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",

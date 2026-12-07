@@ -159,7 +159,9 @@ export class TokenService {
 
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
-      include: { family: true },
+      include: {
+        family: { include: { user: { select: { suspendedAt: true } } } },
+      },
     });
 
     if (!stored) {
@@ -167,6 +169,12 @@ export class TokenService {
     }
 
     if (stored.family.revokedAt) {
+      throw new UnauthorizedException('Session has been revoked');
+    }
+
+    // Suspension revokes every family at the moment it is applied (D-077);
+    // this is the backstop for a family that somehow escaped that sweep.
+    if (stored.family.user?.suspendedAt) {
       throw new UnauthorizedException('Session has been revoked');
     }
 

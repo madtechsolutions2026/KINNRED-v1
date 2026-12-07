@@ -326,6 +326,36 @@ export const envSchema = z
       .min(1)
       .max(365)
       .default(90),
+
+    /// S10 push delivery adapter (D-076). `log` writes the would-be push to
+    /// the worker log and sends nothing; `expo` delivers through the Expo push
+    /// service, which fronts FCM (Android) and APNs (iOS).
+    PUSH_PROVIDER: z.enum(['log', 'expo']).default('log'),
+
+    /// Optional. Only needed if "enhanced push security" is turned on for the
+    /// Expo project; without it the Expo push API accepts unauthenticated sends.
+    EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
+
+    /// Admin dashboard (D-077). A SEPARATE secret from JWT_SECRET, so an app
+    /// token can never verify as an admin token and leaking one secret does not
+    /// hand over the other surface.
+    ///
+    /// Optional outside production: unset means the admin API answers 503 and
+    /// nothing else changes, so an existing local/staging .env keeps booting.
+    /// Required when APP_STAGE=production (refine below).
+    ADMIN_JWT_SECRET: z
+      .string()
+      .min(
+        32,
+        'ADMIN_JWT_SECRET must be at least 32 characters — generate one, do not invent it',
+      )
+      .optional(),
+
+    /// Admin sessions are short and non-refreshable: an admin signs in again.
+    ADMIN_SESSION_TTL: z
+      .string()
+      .regex(/^\d+[smhd]$/, 'ADMIN_SESSION_TTL must look like 8h, 60m or 1d')
+      .default('8h'),
   })
   // Cross-field checks. Per-field bounds cannot express these, and each one
   // fails silently at runtime rather than loudly: an inverted fuzz range
@@ -375,6 +405,15 @@ export const envSchema = z
   })
   .refine((c) => !c.STAGING_OPEN_REGISTRATION || (c.APP_STAGE === 'staging' && c.NODE_ENV === 'development' && !!c.DEV_FIXED_OTP), {
     path: ['STAGING_OPEN_REGISTRATION'], message: 'Open demo registration requires staging, development mode and an explicit fixed OTP',
+  })
+  .refine((c) => c.APP_STAGE !== 'production' || !!c.ADMIN_JWT_SECRET, {
+    path: ['ADMIN_JWT_SECRET'],
+    message: 'ADMIN_JWT_SECRET is required in production',
+  })
+  .refine((c) => c.ADMIN_JWT_SECRET !== c.JWT_SECRET, {
+    path: ['ADMIN_JWT_SECRET'],
+    message:
+      'ADMIN_JWT_SECRET must differ from JWT_SECRET — a shared secret lets an app token pass as an admin token',
   })
   .refine((c) => c.APP_STAGE !== 'production' || c.NODE_ENV === 'production', {
     path: ['NODE_ENV'], message: 'The production stage must use NODE_ENV=production',

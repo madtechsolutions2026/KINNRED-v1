@@ -194,10 +194,12 @@ export class GridService {
 
     // The page boundary. Resolved to a distance HERE, in the service, so the
     // exact number never round-trips through a client-held cursor.
-    const after =
-      radius !== undefined && query.cursor
-        ? await this.resolveCursor(query.cursor, origin)
-        : null;
+    // Both modes order nearest-first (D-075), so both resolve the cursor the
+    // same way. In "All distances" the viewer may have no saved location; the
+    // boundary distance is then NULL and the page continues by id.
+    const after = query.cursor
+      ? await this.resolveCursor(query.cursor, origin)
+      : null;
 
     const rows = await this.prisma.$queryRaw<NearbyRow[]>(
       this.nearbyQuery({
@@ -278,7 +280,7 @@ export class GridService {
     radius: number | undefined;
     limit: number;
     blockedIds: Set<string>;
-    after: { distanceMeters: number; userId: string } | null;
+    after: { distanceMeters: number | null; userId: string } | null;
     query: NearbyQueryDto;
   }): Prisma.Sql {
     const { viewerId, origin, radius, limit, blockedIds, after, query } = args;
@@ -299,6 +301,9 @@ export class GridService {
       // signed up and went straight to the Grid.
       Prisma.sql`COALESCE(s.discoverable, true) = true`,
 
+      // Suspended by a platform admin (D-077): hidden from discovery outright.
+      Prisma.sql`u.suspended_at IS NULL`,
+
       // A profile is not a discovery result until it has a name. A nameless
       // card ("Someone nearby") is noise — a half-finished account the owner
       // has not chosen to present. Post-signup the app routes new users into
@@ -311,8 +316,6 @@ export class GridService {
       filters.push(
         Prisma.sql`ST_DWithin(l.geog_fuzzed, ${origin}, ${radius}::double precision)`,
       );
-    } else if (query.cursor) {
-      filters.push(Prisma.sql`u.public_short_id > ${query.cursor}`);
     }
     if (blockedIds.size > 0) {
       // A plain exclusion list. The rule that produced it lives in
@@ -364,8 +367,14 @@ export class GridService {
       // distance alone skips or duplicates everyone sharing a boundary
       // distance, which is not the rare case it sounds like — two users at the
       // same address produce identical distances.
+      //
+      // The sort is `distance ASC NULLS LAST, u.id ASC`: located users nearest
+      // first, then users with no saved location (NULL distance) by id. A NULL
+      // boundary is its own case because `>` against NULL is never true.
       filters.push(
-        Prisma.sql`(${distance} > ${after.distanceMeters}::double precision OR (${distance} = ${after.distanceMeters}::double precision AND u.id > ${after.userId}))`,
+        after.distanceMeters === null
+          ? Prisma.sql`(${distance} IS NULL AND u.id > ${after.userId})`
+          : Prisma.sql`(${distance} > ${after.distanceMeters}::double precision OR (${distance} = ${after.distanceMeters}::double precision AND u.id > ${after.userId}) OR ${distance} IS NULL)`,
       );
     }
 
@@ -391,11 +400,10 @@ export class GridService {
       LEFT JOIN profiles p  ON p.user_id = u.id
       LEFT JOIN user_settings s ON s.user_id = u.id
       WHERE ${Prisma.join(filters, ' AND ')}
-      ORDER BY ${
-        radius === undefined
-          ? Prisma.sql`u.public_short_id ASC`
-          : Prisma.sql`"distanceMeters" ASC, u.id ASC`
-      }
+      -- Nearest first in every mode (D-075). Distance is measured to the
+      -- FUZZED point, so rank reveals nothing finer than the rounded label.
+      -- Profiles with no location (or a viewer with none) sort last, by id.
+      ORDER BY "distanceMeters" ASC NULLS LAST, u.id ASC
       LIMIT ${limit}::int
     `;
   }
@@ -476,13 +484,15 @@ export class GridService {
   private async resolveCursor(
     cursor: string,
     origin: Prisma.Sql,
-  ): Promise<{ distanceMeters: number; userId: string }> {
+  ): Promise<{ distanceMeters: number | null; userId: string }> {
+    // LEFT JOIN: in "All distances" the cursor user may have no saved
+    // location, and the boundary is then a NULL distance, not a missing page.
     const [row] = await this.prisma.$queryRaw<
-      Array<{ user_id: string; distance_meters: number }>
+      Array<{ user_id: string; distance_meters: number | null }>
     >(Prisma.sql`
-      SELECT l.user_id, ST_Distance(l.geog_fuzzed, ${origin}) AS distance_meters
-      FROM user_locations l
-      JOIN users u ON u.id = l.user_id
+      SELECT u.id AS user_id, ST_Distance(l.geog_fuzzed, ${origin}) AS distance_meters
+      FROM users u
+      LEFT JOIN user_locations l ON l.user_id = u.id
       WHERE u.public_short_id = ${cursor}
     `);
 

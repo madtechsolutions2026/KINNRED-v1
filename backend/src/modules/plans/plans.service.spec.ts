@@ -29,6 +29,7 @@ function fixture() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     planRequest: {
+      findUnique: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockResolvedValue({ state: 'PENDING' }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       deleteMany: jest.fn(),
@@ -44,7 +45,13 @@ function fixture() {
     plan,
     prisma,
     blocks,
-    service: new PlansService(prisma as never, blocks as never),
+    service: new PlansService(
+      prisma as never,
+      blocks as never,
+      {
+        enqueue: jest.fn().mockResolvedValue(undefined),
+      } as never,
+    ),
   };
 }
 describe('Plans permissions and discovery', () => {
@@ -101,6 +108,20 @@ describe('Plans permissions and discovery', () => {
         update: {},
       }),
     );
+  });
+  it('notifies the host about a new request, but not about a repeat tap', async () => {
+    const f = fixture();
+    const enqueue = (
+      f.service as unknown as { notifications: { enqueue: jest.Mock } }
+    ).notifications.enqueue;
+    await f.service.request('guest', 'PUBLICPLAN');
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'PLAN_REQUEST', actorId: 'guest' }),
+    );
+    enqueue.mockClear();
+    f.prisma.planRequest.findUnique.mockResolvedValueOnce({ id: 'existing' });
+    await f.service.request('guest', 'PUBLICPLAN');
+    expect(enqueue).not.toHaveBeenCalled();
   });
   it('never lets the host join their own plan', async () => {
     const f = fixture();

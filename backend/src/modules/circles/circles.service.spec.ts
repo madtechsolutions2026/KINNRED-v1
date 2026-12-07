@@ -237,6 +237,7 @@ function build(opts: {
       config,
       realtime,
       scheduling as never,
+      { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
     ),
     prisma,
     blocks,

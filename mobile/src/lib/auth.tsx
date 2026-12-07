@@ -11,6 +11,11 @@ import {
 import { configureAuthClient, setAuthTokens } from './api';
 import { connectRealtime, disconnectRealtime } from './realtime';
 import {
+  listenForNotificationTaps,
+  registerForPush,
+  unregisterForPush,
+} from './push';
+import {
   clearSession,
   loadSession,
   saveSession,
@@ -35,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   sessionRef.current = session;
 
   const signOut = useCallback(async () => {
+    // Before the tokens go: unregistering is an authed call.
+    await unregisterForPush();
     await clearSession();
     setAuthTokens(null);
     disconnectRealtime();
@@ -71,6 +78,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session?.accessToken) connectRealtime(session.accessToken);
   }, [session?.accessToken]);
+
+  // Push: register once signed in (also re-registers a rotated token on each
+  // launch), and route notification taps to the right screen.
+  useEffect(() => {
+    if (status === 'signedIn') void registerForPush();
+  }, [status]);
+  useEffect(() => listenForNotificationTaps(), []);
 
   useEffect(() => {
     let active = true;

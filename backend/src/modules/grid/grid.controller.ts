@@ -66,7 +66,7 @@ export class GridController {
   @ApiOperation({
     summary: 'Discover profiles, with an optional distance filter',
     description:
-      'No radius means all discoverable profiles, ordered by public ID. A selected radius requires your saved location and orders by distance. Distances are rounded labels; no coordinates are returned.',
+      'Results are ordered nearest first. No radius means all discoverable profiles (people without a saved location come last); a selected radius requires your saved location. Distances are rounded labels; no coordinates are returned.',
   })
   nearby(
     @CurrentUser('userId') userId: string,

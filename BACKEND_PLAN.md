@@ -41,7 +41,7 @@ and the derivative worker to exist first.
 dependency on verification, so S4 now feeds **only** circle creation (S8) and the two branches are
 independent.
 
-**Next up is S10 Notifications (push dispatch).** S9 shipped admin posts (with delayed-job
+**S10 Notifications shipped 2026-12-07 (D-076), with the admin identity model (D-077). Next up is S11 Hardening.** Earlier: S9 shipped admin posts (with delayed-job
 scheduling + reminders), the group chat, and `Circle.chatEnabled` — all gated through S8's
 `loadForViewer` plus an explicit ACTIVE-membership/role re-check on every read and write. The
 realtime gateway moved to `common/realtime` (D-064); group delivery is a per-member `emitToUser`
@@ -536,6 +536,12 @@ non-member receives nothing, and ✅ a kicked member's live socket stops deliver
 
 ## S10 — Notifications
 
+> **Shipped 2026-12-07 (D-076).** Expo push service behind `PUSH_PROVIDER`, queue-dispatched,
+> blocks/suspension re-checked at send time, dead tokens pruned, lock-screen-safe text.
+> Triggers shipped: ping received/accepted, 1:1 message, circle post + reminder, plan request
+> and decision, verification decided. **Not yet:** circle invite and group-chat pushes,
+> per-user notification settings, quiet hours.
+
 **Purpose:** push dispatch.
 
 **Depends on:** S0 (queue), S5, S8, S9.
@@ -598,6 +604,6 @@ notification body leaks gated content.
 | Gender attestation for the verified-female unlock | S4, S6 | ✅ **Resolved** — rule 3 dropped entirely (D-036) |
 | Is "who viewed me" gated for locked profiles? | S3 | ✅ Resolved — symmetric setting (D-033) |
 | KYC / liveness vendor | nothing — mock ships behind a swappable interface (D-039) | Open |
-| Admin identity model to replace the shared `x-admin-token` | S11 | Open — must close before deployment |
+| Admin identity model to replace the shared `x-admin-token` | S11 | ✅ **Resolved** — D-077 |
 | Re-ping allowed after rejection? | S5 | ✅ **Resolved** — no, and enforced by the unique pair key rather than a check (D-042) |
-| Expo vs bare React Native | S10 client contracts | Open |
+| Expo vs bare React Native | S10 client contracts | ✅ Expo (D-076) |

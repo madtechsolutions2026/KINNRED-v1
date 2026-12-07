@@ -94,8 +94,9 @@ Host-side, still to do:
 
 ## Still open (tracked in CLAUDE.md §6 / BACKEND_PLAN.md S11)
 
-- **Admin identity model** — `POST /verification/:id/decide` is still a shared
-  `x-admin-token`. Close before real users.
+- ~~Admin identity model~~ — closed by D-077. Set `ADMIN_JWT_SECRET` (required in
+  production), run `npm run admin:create` once, and add the admin dashboard origin
+  to `CORS_ORIGINS`.
 - **The at-rest checkboxes** — must be verified on the actual managed services.
 - **Secrets manager + least-privilege DB user** — `.env.prod` is a bootstrap,
   not a destination.

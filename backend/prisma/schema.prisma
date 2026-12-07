@@ -148,6 +148,15 @@ model User {
   circlePosts    CirclePost[]
   circleMessages CircleMessage[]
 
+  /// Set by a platform admin (D-077). A suspended user cannot sign in or
+  /// refresh, is hidden from the Grid, and receives no push. Null = active.
+  /// Never settable from a user-facing request body.
+  suspendedAt     DateTime? @map("suspended_at")
+  /// Admin-written note, shown back to admins only — never to the user.
+  suspendedReason String?   @map("suspended_reason")
+
+  deviceTokens DeviceToken[]
+
   @@map("users")
 }
 
@@ -1021,4 +1030,110 @@ model PlanRequest {
   @@unique([planId, userId])
   @@index([userId, state])
   @@map("plan_requests")
+}
+
+
+// ---------------------------------------------------------------------------
+// S10 — Push notifications
+// ---------------------------------------------------------------------------
+
+enum PushPlatform {
+  IOS
+  ANDROID
+
+  @@map("push_platform")
+}
+
+/// One row per installed app instance that can receive push.
+///
+/// `token` is UNIQUE across users, and that is load-bearing: when a second
+/// person signs in on the same phone, registration MOVES the token to them.
+/// Without it, the previous account's chats would keep arriving on a device
+/// that someone else is now holding (D-076).
+model DeviceToken {
+  id String @id @default(cuid())
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token String @unique
+
+  /// Which delivery adapter understands this token — "expo" today.
+  provider String
+
+  platform PushPlatform
+
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Admin — platform operators (D-077). Deliberately NOT Users.
+// ---------------------------------------------------------------------------
+
+enum AdminRole {
+  /// Everything, including managing other admins.
+  OWNER
+  /// Users, verification and circles. Cannot manage admins.
+  MODERATOR
+
+  @@map("admin_role")
+}
+
+/// A platform operator for the admin dashboard.
+///
+/// A separate table, a separate login (email + password) and a separate JWT
+/// secret from app users: an app access token can never be replayed against
+/// the admin API, and an admin is not discoverable on the Grid.
+model AdminUser {
+  id String @id @default(cuid())
+
+  email String @unique
+  name  String
+
+  /// scrypt, via common/crypto/secret-hash. Never returned by any endpoint.
+  passwordHash String @map("password_hash")
+
+  role AdminRole @default(MODERATOR)
+
+  /// Disabling takes effect on the NEXT request: the admin guard re-reads
+  /// this row every time rather than trusting the token alone.
+  active Boolean @default(true)
+
+  lastLoginAt DateTime? @map("last_login_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  auditEntries AdminAuditLog[]
+
+  @@map("admin_users")
+}
+
+/// Append-only record of every admin write. Written in the same transaction
+/// as the change it describes, so an action without an entry cannot exist.
+model AdminAuditLog {
+  id String @id @default(cuid())
+
+  adminId String    @map("admin_id")
+  admin   AdminUser @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  /// e.g. "user.suspend", "verification.approve", "circle.delete".
+  action String
+
+  targetType String  @map("target_type")
+  /// Public short id or row id of the target. Never a phone number.
+  targetId   String? @map("target_id")
+
+  reason   String?
+  metadata Json?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@map("admin_audit_log")
 }

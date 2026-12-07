@@ -134,7 +134,8 @@ KINNRED-v1/
 │   ├── test/
 │   ├── docker-compose.yml    # Postgres + PostGIS, Redis (CI/prod; see D-001)
 │   └── .env.example
-├── mobile/                   # React Native app (Phase 2)
+├── mobile/                   # Expo / React Native app
+├── admin/                    # Admin dashboard (Vite + React, D-077)
 ├── BACKEND_PLAN.md           # Service-by-service build order
 └── CLAUDE.md
 ```
@@ -200,8 +201,8 @@ Nothing that calls a third party blocks a user request.
 |---|---|---|
 | Gender attestation for rule-3 unlock (§2.1) | Verification, Visibility | ✅ **Resolved** — rule 3 dropped entirely (D-036) |
 | KYC / liveness vendor (Persona, Onfido, AWS Rekognition) | Nothing — the mock sits behind a swappable interface and refuses to boot in production (D-039) | Open |
-| Admin identity model, replacing the shared `x-admin-token` on the verification decision endpoint | Deployment (D-039) | Open — close before shipping |
-| Expo vs bare React Native | Push + media client contracts | Open |
+| Admin identity model, replacing the shared `x-admin-token` on the verification decision endpoint | Deployment (D-039) | ✅ **Resolved** — `AdminUser` + separate admin JWT, token endpoint removed (D-077) |
+| Expo vs bare React Native | Push + media client contracts | ✅ **Resolved in practice** — Expo + EAS; push uses Expo tokens (D-076) |
 
 ---
 

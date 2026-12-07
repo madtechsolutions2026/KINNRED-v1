@@ -1,7 +1,5 @@
-import { timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
-  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -9,6 +7,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { KYC_PROVIDER } from './kyc/kyc-provider.interface';
 import type { KycProvider } from './kyc/kyc-provider.interface';
 import { APP_CONFIG } from '../../config/config.module';
@@ -29,6 +29,7 @@ export class VerificationService {
     private readonly prisma: PrismaService,
     @Inject(KYC_PROVIDER) private readonly kyc: KycProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -254,16 +255,17 @@ export class VerificationService {
   /**
    * Manual decision path, for when no vendor is wired or a case needs review.
    *
-   * NOTE: there is no admin role model yet. This is guarded by a shared
-   * `x-admin-token` at the controller, which is a stopgap — before any real
-   * deployment it needs a proper admin identity so decisions are attributable
-   * to a person rather than to whoever holds a secret.
+   * Called only from the admin module (D-077), which authenticates a named
+   * AdminUser. The shared `x-admin-token` stopgap is gone: every decision is
+   * attributable to a person, and `audit` writes their audit-log entry in the
+   * same transaction as the decision itself.
    */
   async adminDecide(
     requestId: string,
     outcome: 'APPROVED' | 'REJECTED',
     reason: string | undefined,
     actor: string,
+    audit?: (tx: Prisma.TransactionClient) => Promise<unknown>,
   ) {
     const request = await this.prisma.verificationRequest.findUnique({
       where: { id: requestId },
@@ -284,6 +286,7 @@ export class VerificationService {
       outcome,
       `admin:${actor}`,
       reason,
+      audit,
     );
 
     return { requestId: request.id, outcome };
@@ -303,6 +306,7 @@ export class VerificationService {
     outcome: 'APPROVED' | 'REJECTED',
     decidedBy: string,
     reason?: string,
+    inTransaction?: (tx: Prisma.TransactionClient) => Promise<unknown>,
   ): Promise<void> {
     const approved = outcome === 'APPROVED';
 
@@ -325,6 +329,14 @@ export class VerificationService {
           data: { isVerified: true },
         });
       }
+
+      if (inTransaction) await inTransaction(tx);
+    });
+
+    await this.notifications.enqueue({
+      kind: 'VERIFICATION_DECIDED',
+      recipientId: userId,
+      approved,
     });
 
     this.logger.log(
@@ -363,31 +375,5 @@ export class VerificationService {
       this.logger.warn(`Expired ${result.count} stale verification requests`);
     }
     return result.count;
-  }
-
-  /**
-   * Guards the admin endpoint. Compared against the configured KYC secret.
-   *
-   * Constant-time, for the same reason the webhook signature check is: `!==`
-   * short-circuits at the first differing byte, so response timing leaks how
-   * many leading characters were correct and the secret can be recovered one
-   * character at a time. This endpoint can approve verification for any user,
-   * which is the credential most worth grinding for.
-   *
-   * `timingSafeEqual` throws on a length mismatch, so lengths are compared
-   * first — that does leak the secret's length, which is not worth defending.
-   */
-  assertAdmin(token: string | undefined): void {
-    if (!token) throw new ForbiddenException('Admin token required');
-
-    const provided = Buffer.from(token, 'utf8');
-    const expected = Buffer.from(this.config.KYC_WEBHOOK_SECRET, 'utf8');
-
-    if (
-      provided.length !== expected.length ||
-      !timingSafeEqual(provided, expected)
-    ) {
-      throw new ForbiddenException('Admin token required');
-    }
   }
 }

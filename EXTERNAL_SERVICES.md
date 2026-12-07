@@ -25,7 +25,7 @@ swapped without touching the calling service.
 | 2 | **KYC / liveness** | `isVerified`, gates circle creation | 🟡 Mock (auto-approves) | Per verification attempt |
 | 3 | **Object storage (R2/S3)** | Profile media + KYC documents | 🟢 Real SDK wired | Stored GB + operations |
 | 4 | ~~**LLM categorization**~~ | ~~Circle category on creation~~ | ❌ Removed (D-058) | — |
-| 5 | **Push (FCM / APNs)** | Ping + message notifications | ⚪ Not built (S10) | Free tier, see notes |
+| 5 | **Push (Expo → FCM / APNs)** | Ping, message, circle, plan, verification pushes | 🟡 Built; `PUSH_PROVIDER=log` until credentials are set (D-076) | Free, see notes |
 
 🟢 real vendor · 🟡 mock stands in, vendor undecided · ⚪ not yet built
 
@@ -145,12 +145,15 @@ row here, built to the async-worker contract in §5 of CLAUDE.md, and this secti
 
 ---
 
-## 5 · Push notifications — not built
+## 5 · Push notifications — Expo push service (D-076)
 
 | | |
 |---|---|
-| **Lands in** | S10 · queue `NOTIFICATIONS` (reserved) |
-| **Vendor** | FCM (Android) + APNs (iOS) |
+| **Boundary** | `backend/src/modules/notifications/push/push-provider.interface.ts` (`PUSH_PROVIDER`) |
+| **Current impl** | `log-push.provider.ts` (default) or `expo-push.provider.ts` when `PUSH_PROVIDER=expo` |
+| **Runs in** | Worker only — queue `NOTIFICATIONS` |
+| **Vendor** | Expo push service, which relays to FCM (Android) + APNs (iOS) |
+| **Setup** | Android: FCM V1 service-account key uploaded to the EAS project, plus `google-services.json` in the app build. iOS: APNs key via EAS. Optional `EXPO_ACCESS_TOKEN` if enhanced push security is on |
 | **Cost driver** | **Both are free at any volume we will reach.** Listed because it's an external dependency with a failure and quota surface, not because it bills |
 
 Dispatched from a queue; token invalidation feedback processed asynchronously. The real risk here is

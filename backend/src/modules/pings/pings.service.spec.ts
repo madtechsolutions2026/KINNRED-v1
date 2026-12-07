@@ -94,6 +94,7 @@ describe('PingsService', () => {
       { emitToUser },
       redis as unknown as never,
       { PING_MAX_PER_DAY: 30 } as unknown as AppConfig,
+      { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
     );
   });
 

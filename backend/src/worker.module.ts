@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { MediaWorkerModule } from './modules/media/media-worker.module';
 import { VerificationWorkerModule } from './modules/verification/verification-worker.module';
 import { CirclesWorkerModule } from './modules/circles/circles-worker.module';
+import { NotificationsWorkerModule } from './modules/notifications/notifications-worker.module';
 
 /**
  * Root module for the queue worker process.
@@ -24,6 +25,7 @@ import { CirclesWorkerModule } from './modules/circles/circles-worker.module';
     MediaWorkerModule,
     VerificationWorkerModule,
     CirclesWorkerModule,
+    NotificationsWorkerModule,
   ],
 })
 export class WorkerModule {}

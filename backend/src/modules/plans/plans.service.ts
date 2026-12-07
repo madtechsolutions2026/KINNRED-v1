@@ -6,6 +6,7 @@ import {
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BlocksService } from '../../common/blocks/blocks.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { generatePublicShortId } from '../../common/ids/public-short-id';
 import { BrowsePlansDto, CreatePlanDto } from './dto/plan.dto';
 const include = {
@@ -36,6 +37,7 @@ export class PlansService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly blocks: BlocksService,
+    private readonly notifications: NotificationsService,
   ) {}
   async create(userId: string, dto: CreatePlanDto) {
     const startsAt = new Date(dto.startsAt);
@@ -113,12 +115,25 @@ export class PlansService {
     const plan = await this.available(userId, shortId);
     if (plan.ownerId === userId)
       throw new BadRequestException('You are already hosting this plan');
+    const existing = await this.prisma.planRequest.findUnique({
+      where: { planId_userId: { planId: plan.id, userId } },
+      select: { id: true },
+    });
     const request = await this.prisma.planRequest.upsert({
       where: { planId_userId: { planId: plan.id, userId } },
       create: { planId: plan.id, userId },
       update: {},
       select: { state: true },
     });
+    // Only a NEW request notifies the host — re-tapping "request" is idempotent.
+    if (!existing) {
+      await this.notifications.enqueue({
+        kind: 'PLAN_REQUEST',
+        recipientId: plan.ownerId,
+        actorId: userId,
+        planId: plan.id,
+      });
+    }
     return request;
   }
   async withdraw(userId: string, shortId: string) {
@@ -147,6 +162,13 @@ export class PlansService {
       data: { state },
     });
     if (!result.count) throw new NotFoundException('Pending request not found');
+    await this.notifications.enqueue({
+      kind: 'PLAN_DECIDED',
+      recipientId: user.id,
+      actorId: userId,
+      planId: plan.id,
+      accepted: state === 'ACCEPTED',
+    });
     return { state };
   }
   async cancel(userId: string, shortId: string) {
