@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "888637240117",
+    "project_id": "kindred-ad610",
+    "storage_bucket": "kindred-ad610.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:888637240117:android:ae88016b1793c02514527c",
+        "android_client_info": {
+          "package_name": "app.kinnred.preview"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_KLkuRrIzhHRmDhS8aNiRMZM2q2C2P1A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

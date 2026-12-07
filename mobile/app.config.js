@@ -7,7 +7,9 @@ module.exports = ({ config }) => {
     name: 'Kinnred Preview',
     slug: 'kinnred-preview',
     owner: 'madtech2026',
-    android: { ...config.android, package: 'app.kinnred.preview' },
+    // FCM config for push (D-076). Only the preview package is registered in
+    // Firebase so far, so the release build does not get this file yet.
+    android: { ...config.android, package: 'app.kinnred.preview', googleServicesFile: './google-services.json' },
     ios: { ...config.ios, bundleIdentifier: 'app.kinnred.preview' },
     extra: { ...config.extra, eas: projectId ? { projectId } : {} },
   };

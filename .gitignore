@@ -34,3 +34,9 @@ coverage/
 .expo/
 *.orig.*
 web-build/
+
+# Firebase / Google service-account private keys (push credentials, D-076).
+# These go to EAS via `eas credentials`, never into the repo.
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
