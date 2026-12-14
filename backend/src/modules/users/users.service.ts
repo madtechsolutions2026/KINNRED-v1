@@ -37,6 +37,50 @@ export class UsersService {
   ) {}
 
   // -------------------------------------------------------------------------
+  // Account deletion (D-078)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Permanently deletes the acting user's account.
+   *
+   * Order matters: stored objects first (they are only reachable through the
+   * MediaAsset rows), then the user row. Every table that references a user
+   * cascades on delete (schema.prisma), so that one delete removes the
+   * profile, settings, location, pings and messages, blocks, circle
+   * memberships, posts and messages, plans, verification requests, sessions
+   * and push tokens. Circles the user CREATED are deleted with them — the
+   * app warns about this before the user confirms.
+   *
+   * Sessions: the refresh-token families go with the row, so no new access
+   * token can be minted. An access token already issued stays valid for at
+   * most JWT_ACCESS_TTL, and every read it could make now finds no user.
+   *
+   * Suspended users cannot sign in, so they cannot reach this; a suspended
+   * person asks for deletion by email and an admin handles it. That keeps
+   * deletion from being a way to shed a suspension and re-register at once.
+   */
+  async deleteMyAccount(userId: string): Promise<{ deleted: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, publicShortId: true },
+    });
+    if (!user) throw new NotFoundException('Account not found');
+
+    const storage = await this.media.deleteAllForOwner(userId);
+    if (storage.failed > 0) {
+      this.logger.warn(
+        `Account ${user.publicShortId} deleted with ${storage.failed}/${storage.objects} stored objects not removed — clean up in storage`,
+      );
+    }
+
+    await this.prisma.user.delete({ where: { id: userId } });
+    this.logger.log(
+      `Account ${user.publicShortId} deleted by its owner (${storage.objects} stored objects removed)`,
+    );
+    return { deleted: true };
+  }
+
+  // -------------------------------------------------------------------------
   // Own profile
   // -------------------------------------------------------------------------
 

@@ -15,6 +15,7 @@ import {
 import {
   AdminRole,
   CircleTier,
+  ReportStatus,
   VerificationState,
 } from '../../../generated/prisma/enums';
 
@@ -138,4 +139,33 @@ export class ChangePasswordDto {
   @IsString()
   @Length(12, 200)
   newPassword!: string;
+}
+
+export class ReportListQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: ReportStatus, default: 'OPEN' })
+  @IsOptional()
+  @IsEnum(ReportStatus)
+  status?: ReportStatus;
+}
+
+export class ResolveReportDto {
+  @ApiProperty({ enum: ['ACTIONED', 'DISMISSED'] })
+  @IsIn(['ACTIONED', 'DISMISSED'])
+  outcome!: 'ACTIONED' | 'DISMISSED';
+
+  @ApiProperty({
+    description: 'What was decided and why — recorded in the audit log',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(3, 500)
+  resolution!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Also suspend the reported person, in the same step. Only with ACTIONED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  suspendUser?: boolean;
 }

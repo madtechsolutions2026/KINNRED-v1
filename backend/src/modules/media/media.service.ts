@@ -303,6 +303,31 @@ export class MediaService {
   }
 
   /**
+   * Account deletion (D-078): remove every stored object a user owns — profile
+   * photos, their blurred derivatives and KYC documents — before the user row
+   * (and with it every MediaAsset row) is deleted by cascade.
+   *
+   * Best-effort per object, like deleteAsset: a failed storage delete must not
+   * keep a person from deleting their account. Failures are counted and logged
+   * by the caller so an orphaned object is visible, never silent.
+   */
+  async deleteAllForOwner(
+    ownerId: string,
+  ): Promise<{ objects: number; failed: number }> {
+    const assets = await this.prisma.mediaAsset.findMany({
+      where: { ownerId },
+      select: { kind: true, storageKey: true, blurredKey: true },
+    });
+    const deletes = assets.flatMap((a) => [
+      this.storage.delete(a.kind, a.storageKey),
+      ...(a.blurredKey ? [this.storage.delete(a.kind, a.blurredKey)] : []),
+    ]);
+    const results = await Promise.allSettled(deletes);
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    return { objects: results.length, failed };
+  }
+
+  /**
    * Reconciliation sweep. Runs periodically in the worker.
    *
    * Two ways an asset gets stranded, neither of which any request path will

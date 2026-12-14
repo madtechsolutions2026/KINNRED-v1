@@ -32,6 +32,8 @@ import {
   CreateAdminDto,
   PageQueryDto,
   ReasonDto,
+  ReportListQueryDto,
+  ResolveReportDto,
   UpdateAdminDto,
   UserListQueryDto,
   VerificationListQueryDto,
@@ -173,6 +175,24 @@ export class AdminController {
     @Body() dto: ReasonDto,
   ) {
     return this.admin.deleteCircle(admin, shortId, dto.reason);
+  }
+
+  // ---------------------------------------------------------------- reports
+
+  @Get('reports')
+  @ApiOperation({ summary: 'Safety reports (D-079); OPEN by default' })
+  listReports(@Query() q: ReportListQueryDto) {
+    return this.admin.listReports(q);
+  }
+
+  @Post('reports/:id/resolve')
+  @HttpCode(HttpStatus.OK)
+  resolveReport(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+    @Body() dto: ResolveReportDto,
+  ) {
+    return this.admin.resolveReport(admin, id, dto);
   }
 
   // ------------------------------------------------------------------ audit

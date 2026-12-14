@@ -86,8 +86,16 @@ export class AuthService {
     // schema rejects the var there, and this re-checks NODE_ENV so a stray
     // value can't leak through. Everything else about the challenge is
     // unchanged: same TTL, attempt cap, single-use, rate limits.
-    const code =
-      this.config.NODE_ENV !== 'production' && this.config.DEV_FIXED_OTP
+    //
+    // The store-review number (D-080) gets its fixed code in every
+    // environment, and no SMS is sent for it: reviewers cannot receive one.
+    const isReviewLogin =
+      !!this.config.REVIEW_LOGIN_PHONE &&
+      !!this.config.REVIEW_LOGIN_CODE &&
+      phone === this.config.REVIEW_LOGIN_PHONE;
+    const code = isReviewLogin
+      ? this.config.REVIEW_LOGIN_CODE!
+      : this.config.NODE_ENV !== 'production' && this.config.DEV_FIXED_OTP
         ? this.config.DEV_FIXED_OTP
         : generateOtpCode(6);
     const expiresAt = new Date(Date.now() + this.config.OTP_TTL_SECONDS * 1000);
@@ -104,9 +112,12 @@ export class AuthService {
       data: { phone, codeHash: await hashLowEntropySecret(code), expiresAt },
     });
 
-    await this.sms.sendOtp(phone, code);
-
-    this.logger.log(`OTP issued for ${maskPhone(phone)}`);
+    if (isReviewLogin) {
+      this.logger.log(`Store-review login code issued for ${maskPhone(phone)} (no SMS)`);
+    } else {
+      await this.sms.sendOtp(phone, code);
+      this.logger.log(`OTP issued for ${maskPhone(phone)}`);
+    }
     return { sent: true, expiresInSeconds: this.config.OTP_TTL_SECONDS };
   }
 

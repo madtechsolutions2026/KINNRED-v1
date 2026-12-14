@@ -157,6 +157,11 @@ model User {
 
   deviceTokens DeviceToken[]
 
+  /// Safety reports (D-079). SetNull on both sides: a report outlives the
+  /// reporter's or the reported person's account deletion.
+  reportsMade     Report[] @relation("ReportsMade")
+  reportsReceived Report[] @relation("ReportsReceived")
+
   @@map("users")
 }
 
@@ -1136,4 +1141,85 @@ model AdminAuditLog {
   @@index([createdAt])
   @@index([targetType, targetId])
   @@map("admin_audit_log")
+}
+
+// ---------------------------------------------------------------------------
+// Safety reports (D-079)
+// ---------------------------------------------------------------------------
+
+/// What a report points at. USER and CIRCLE are addressed by public short id;
+/// content (circle post, circle message, ping message) by row id.
+enum ReportTarget {
+  USER
+  CIRCLE
+  CIRCLE_POST
+  CIRCLE_MESSAGE
+  MESSAGE
+
+  @@map("report_target")
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  FAKE_PROFILE
+  UNDERAGE
+  SAFETY
+  OTHER
+
+  @@map("report_reason")
+}
+
+/// OPEN until an admin decides. ACTIONED = something was done (suspension,
+/// content removal); DISMISSED = reviewed, no action.
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+/// A user's report of a person, circle or piece of content (D-079).
+///
+/// App Store guideline 1.2 requires a way to report objectionable content and
+/// users; the admin dashboard is where these are reviewed. Only the reported
+/// item is snapshotted (`excerpt`) — never the surrounding conversation — so
+/// the evidence survives the author deleting it without widening what the
+/// moderator can read.
+model Report {
+  id String @id @default(cuid())
+
+  reporterId String? @map("reporter_id")
+  reporter   User?   @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  targetType ReportTarget @map("target_type")
+  /// Public short id (USER, CIRCLE) or row id (content).
+  targetId   String       @map("target_id")
+
+  /// The person responsible for the reported item: the user themself, the
+  /// circle's creator, or the content's author. What an admin acts on.
+  targetUserId String? @map("target_user_id")
+  targetUser   User?   @relation("ReportsReceived", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  /// Short snapshot of the reported item (circle name, post or message body),
+  /// at most 500 characters.
+  excerpt String?
+
+  reason  ReportReason
+  details String?
+
+  status     ReportStatus @default(OPEN)
+  resolvedAt DateTime?    @map("resolved_at")
+  /// AdminUser id. Not a relation: the audit log is the authoritative record.
+  resolvedBy String?      @map("resolved_by")
+  resolution String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@index([targetUserId])
+  @@index([reporterId, targetType, targetId])
+  @@map("reports")
 }

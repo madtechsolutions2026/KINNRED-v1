@@ -23,6 +23,8 @@ import type {
   UserListQueryDto,
   VerificationListQueryDto,
   PageQueryDto,
+  ReportListQueryDto,
+  ResolveReportDto,
 } from './dto/admin.dto';
 
 const DAY = 86_400_000;
@@ -561,6 +563,139 @@ export class AdminService {
       );
     });
     return { deleted: true };
+  }
+
+  // ----------------------------------------------------------------- reports
+
+  /**
+   * Safety reports (D-079), oldest first for OPEN so the queue is worked in
+   * order; newest first otherwise. Each row carries the snapshot the reporter
+   * saw and how many other OPEN reports name the same person, which is the
+   * main signal for prioritising.
+   */
+  async listReports(q: ReportListQueryDto) {
+    const status = q.status ?? 'OPEN';
+    const limit = q.limit ?? 50;
+    const dir = status === 'OPEN' ? 'asc' : 'desc';
+    const rows = await this.prisma.report.findMany({
+      where: { status },
+      orderBy: [{ createdAt: dir }, { id: dir }],
+      take: limit + 1,
+      ...(q.cursor && { cursor: { id: q.cursor }, skip: 1 }),
+      include: {
+        reporter: { select: { publicShortId: true, username: true } },
+        targetUser: {
+          select: { publicShortId: true, username: true, suspendedAt: true },
+        },
+      },
+    });
+    const page = rows.slice(0, limit);
+    const targetIds = [
+      ...new Set(
+        page.map((r) => r.targetUserId).filter((x): x is string => !!x),
+      ),
+    ];
+    const counts = targetIds.length
+      ? await this.prisma.report.groupBy({
+          by: ['targetUserId'],
+          where: { targetUserId: { in: targetIds }, status: 'OPEN' },
+          _count: { _all: true },
+        })
+      : [];
+    const openFor = new Map(counts.map((c) => [c.targetUserId, c._count._all]));
+    return {
+      results: page.map((r) => ({
+        id: r.id,
+        targetType: r.targetType,
+        targetId: r.targetId,
+        reason: r.reason,
+        details: r.details,
+        excerpt: r.excerpt,
+        status: r.status,
+        resolution: r.resolution,
+        resolvedAt: r.resolvedAt,
+        createdAt: r.createdAt,
+        reporter: r.reporter, // null once the reporter deleted their account
+        targetUser: r.targetUser
+          ? {
+              ...r.targetUser,
+              suspended: !!r.targetUser.suspendedAt,
+              openReports: openFor.get(r.targetUserId) ?? 0,
+            }
+          : null,
+      })),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
+  }
+
+  /**
+   * Close a report. With `suspendUser`, the reported person is suspended in
+   * the same step (same rules as the Users page). Other OPEN reports about the
+   * same item are closed with it, so one decision empties the queue for it.
+   */
+  async resolveReport(
+    admin: AuthenticatedAdmin,
+    id: string,
+    dto: ResolveReportDto,
+  ) {
+    if (dto.suspendUser && dto.outcome !== 'ACTIONED') {
+      throw new BadRequestException(
+        'Suspending someone means the report was actioned',
+      );
+    }
+    const report = await this.prisma.report.findUnique({
+      where: { id },
+      include: {
+        targetUser: { select: { publicShortId: true, suspendedAt: true } },
+      },
+    });
+    if (!report) throw new NotFoundException('Report not found');
+    if (report.status !== 'OPEN')
+      throw new ConflictException('Report is already closed');
+
+    if (dto.suspendUser) {
+      if (!report.targetUser)
+        throw new BadRequestException('The reported account no longer exists');
+      if (!report.targetUser.suspendedAt) {
+        await this.suspend(
+          admin,
+          report.targetUser.publicShortId,
+          `Report ${id}: ${dto.resolution}`,
+        );
+      }
+    }
+
+    const closed = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.report.updateMany({
+        where: {
+          targetType: report.targetType,
+          targetId: report.targetId,
+          status: 'OPEN',
+        },
+        data: {
+          status: dto.outcome,
+          resolution: dto.resolution,
+          resolvedAt: new Date(),
+          resolvedBy: admin.id,
+        },
+      });
+      await this.audit(
+        tx,
+        admin,
+        `report.${dto.outcome.toLowerCase()}`,
+        'report',
+        id,
+        dto.resolution,
+        {
+          targetType: report.targetType,
+          targetId: report.targetId,
+          closedReports: count,
+          suspended: !!dto.suspendUser,
+        },
+      );
+      return count;
+    });
+    return { resolved: true, closedReports: closed };
   }
 
   // ------------------------------------------------------------------- audit

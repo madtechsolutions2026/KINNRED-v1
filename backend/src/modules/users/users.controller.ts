@@ -1,8 +1,17 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 /**
@@ -44,6 +53,20 @@ export class UsersController {
     @Body() dto: UpdateSettingsDto,
   ) {
     return this.users.updateMySettings(userId, dto);
+  }
+
+  @Delete('me')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Permanently delete your account',
+    description:
+      'Deletes your profile, photos, ID documents, pings, messages, circle memberships and the circles you created. Cannot be undone. Body must be {"confirm":"DELETE"} (D-078).',
+  })
+  deleteMe(
+    @CurrentUser('userId') userId: string,
+    @Body() _dto: DeleteAccountDto,
+  ) {
+    return this.users.deleteMyAccount(userId);
   }
 
   @Get('me/qr')

@@ -2186,3 +2186,75 @@ account history until a real KYC vendor is wired.
 **Frontend:** `admin/` — Vite + React static site, talks only to `/api/v1/admin`.
 Its origin must be listed in `CORS_ORIGINS`.
 
+
+---
+
+## D-078 — In-app account deletion (store requirement)
+
+Apple (guideline 5.1.1(v)) and Google Play both require that an account created
+in the app can be deleted from inside the app.
+
+`DELETE /api/v1/users/me` with body `{"confirm":"DELETE"}`:
+1. Deletes every media object the user owns from storage (profile photos and
+   their blurred copies, KYC selfies and documents) — best effort, failures are
+   logged and do not block step 2.
+2. Deletes the `User` row. Every relation cascades, so pings, messages, circle
+   memberships, posts, blocks, devices, tokens and **circles they created** go
+   with it. The app warns about the circles before confirming.
+
+Order matters: storage first, so a crash between the two leaves a row that can
+be deleted again, never orphaned biometric files with no owner row.
+
+Suspended users cannot sign in, so they request deletion by email
+(madtechsolutions.in@gmail.com); Google Play also needs a public web page that
+explains this — `kinnred-landing/delete-account.html`.
+
+## D-079 — Safety reports
+
+Apple guideline 1.2 requires a way to report objectionable content and abusive
+users, and a way to act on reports.
+
+- `POST /api/v1/reports` — target is a USER or CIRCLE (public short id) or a
+  CIRCLE_POST / CIRCLE_MESSAGE / MESSAGE (row id), with a reason and optional
+  details. 10 per minute per IP.
+- You can only report what you can see: circle content needs an ACTIVE
+  membership, an incognito circle needs a membership, a chat message needs you
+  to be in that chat. Anything else is "not found", so the endpoint cannot
+  probe for private content. A user who has blocked the reporter is also "not
+  found" (§2.5).
+- One OPEN report per reporter per item; repeats succeed silently.
+- `Report.excerpt` snapshots up to 500 characters of the reported item.
+  **This is a deliberate, narrow exception to "the dashboard cannot see message
+  content" (D-077):** only the single item a user chose to report, never the
+  surrounding conversation. Without it a moderator cannot judge the report, and
+  the evidence would vanish if the author deleted it.
+- Reports survive either account being deleted (`SetNull` on both users).
+- Admin: `GET /api/v1/admin/reports?status=OPEN|ACTIONED|DISMISSED` and
+  `POST /api/v1/admin/reports/:id/resolve` `{outcome, resolution, suspendUser?}`.
+  Resolving closes every OPEN report on the same item, optionally suspends the
+  reported person in the same step, and writes an audit row.
+- Reporting never blocks by itself; the app offers Block beside Report.
+
+## D-080 — Store-review login
+
+Store reviewers cannot receive an SMS. `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE`
+(set both or neither) let exactly one number log in with a fixed code, in every
+environment including production, with no SMS sent. Everything else about the
+OTP challenge is unchanged (hashed, single-use, TTL, attempt cap, per-phone
+hourly limit), so the code cannot be brute-forced. Easy codes (000000, 123456,
+repeated digits) are refused at boot. Only that one account is reachable this
+way, unlike `DEV_FIXED_OTP`, which stays banned in production.
+
+## D-081 — Manual KYC review until a vendor is signed
+
+`KYC_PROVIDER=manual`: submitting verification opens a PENDING request and the
+team approves or rejects it on the admin dashboard (the D-077 path, audited).
+The adapter refuses every webhook, so nobody can self-verify. Safe in
+production; the mock provider is now only constructed when chosen.
+
+**Open question for the owner:** the dashboard still cannot show KYC selfies
+(D-077), so manual review decides on account history only. That is weak
+verification. Either sign a vendor (Persona/Onfido — a new adapter in
+`verification/kyc/`), or explicitly approve a secure, audited KYC-image view for
+admins. Until then, treat "verified" as "reviewed by the team", not
+"identity-checked".

@@ -171,6 +171,32 @@ export const envSchema = z
       .regex(/^\d{6}$/, 'DEV_FIXED_OTP must be exactly 6 digits')
       .optional(),
 
+    /// App Store / Play review login (D-080). Store reviewers cannot receive
+    /// an SMS, so ONE phone number may log in with a fixed code that is typed
+    /// into the review notes. Allowed in production on purpose, and safe
+    /// because it unlocks only that one demo account: every other number still
+    /// gets a random SMS code. The usual attempt cap, single-use and per-phone
+    /// hourly limit still apply, so the code cannot be brute-forced. Set both
+    /// or neither; unset them once the app is approved if you like.
+    REVIEW_LOGIN_PHONE: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .regex(/^\+[1-9]\d{7,14}$/, 'REVIEW_LOGIN_PHONE must be an E.164 number, e.g. +919000000001')
+        .optional(),
+    ),
+    REVIEW_LOGIN_CODE: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .regex(/^\d{6}$/, 'REVIEW_LOGIN_CODE must be exactly 6 digits')
+        .refine(
+          (c) => !/^(\d)\1{5}$/.test(c) && !['123456', '654321', '012345'].includes(c),
+          'REVIEW_LOGIN_CODE is too easy to guess',
+        )
+        .optional(),
+    ),
+
     // Explicitly separate cloud test deployments from real-user production.
     APP_STAGE: z.enum(['local', 'staging', 'production']).default('local'),
     // Explicit opt-in for an open demo; phone numbers are not verified identities.
@@ -230,10 +256,12 @@ export const envSchema = z
       .default(10 * 1024 * 1024),
 
     // --- Verification / KYC (S4) ---------------------------------------------
-    /// Which KYC adapter to use. Vendor is still undecided (CLAUDE.md §6); the
-    /// mock is fully functional for development and refuses to run in
-    /// production, so this cannot be left on `mock` by accident.
-    KYC_PROVIDER: z.enum(['mock']).default('mock'),
+    /// Which KYC adapter to use. Vendor is still undecided (CLAUDE.md §6).
+    ///  - `manual`: the team approves each request on the admin dashboard
+    ///    (D-081). The production setting until a vendor is signed.
+    ///  - `mock`: development only; refuses to run in production, so this
+    ///    cannot be left on `mock` by accident.
+    KYC_PROVIDER: z.enum(['mock', 'manual']).default('mock'),
 
     /// HMAC secret for inbound provider webhooks. No default and a 32-char
     /// minimum, same reasoning as JWT_SECRET: a shared fallback secret means
@@ -399,6 +427,10 @@ export const envSchema = z
     path: ['DEV_FIXED_OTP'],
     message:
       'DEV_FIXED_OTP must not be set in production — a constant OTP makes every account trivially accessible',
+  })
+  .refine((c) => !!c.REVIEW_LOGIN_PHONE === !!c.REVIEW_LOGIN_CODE, {
+    path: ['REVIEW_LOGIN_CODE'],
+    message: 'REVIEW_LOGIN_PHONE and REVIEW_LOGIN_CODE must be set together',
   })
   .refine((c) => c.APP_STAGE !== 'staging' || c.STAGING_OPEN_REGISTRATION || c.STAGING_TEST_PHONES.length > 0, {
     path: ['STAGING_TEST_PHONES'], message: 'Staging authentication requires an explicit test-phone allowlist',

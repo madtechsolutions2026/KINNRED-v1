@@ -17,6 +17,7 @@ import { PlansModule } from './modules/plans/plans.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { CirclesModule } from './modules/circles/circles.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { VisibilityModule } from './common/visibility/visibility.module';
 import { BlocksModule } from './common/blocks/blocks.module';
 import { RealtimeModule } from './common/realtime/realtime.module';
@@ -82,6 +83,7 @@ import type { AppConfig } from './config/env.schema';
     PingsModule,
     GridModule,
     CirclesModule,
+    ReportsModule,
     PlansModule,
     AdminModule,
   ],
