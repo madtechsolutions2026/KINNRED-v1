@@ -169,3 +169,4 @@ td select { width: auto; padding: 5px 8px; }
   .two-col { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 120px 1fr; }
 }
+.quote { white-space: pre-wrap; word-break: break-word; background: var(--bg, #f6f4f2); border-left: 3px solid var(--line); padding: 6px 10px; border-radius: 6px; font-size: 13px; }
