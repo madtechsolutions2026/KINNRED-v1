@@ -1,0 +1,32 @@
+# HTTPS for the three Kinnred hostnames. Certificates are fetched and renewed
+# automatically; the hostnames must already point at this server's IP.
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy api:3000 {
+		health_uri /health
+		health_interval 10s
+	}
+}
+
+# Photo storage. Phones talk to it only through signed URLs from the API.
+# The Host header must reach MinIO unchanged or the signatures fail.
+{$STORAGE_DOMAIN} {
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy minio:9000
+}
+
+{$ADMIN_DOMAIN} {
+	encode gzip
+	reverse_proxy admin:8080
+}

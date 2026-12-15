@@ -1,0 +1,123 @@
+# ---------------------------------------------------------------------------
+# Kinnred on ONE server (AWS Lightsail / EC2), everything in Docker.
+#
+#   caddy    HTTPS for three hostnames (auto Let's Encrypt)
+#              API_DOMAIN     -> api:3000
+#              STORAGE_DOMAIN -> minio:9000   (phones upload/download photos
+#                                             through short-lived signed URLs)
+#              ADMIN_DOMAIN   -> admin:8080   (dashboard)
+#   postgres PostGIS 17, data in a Docker volume
+#   redis    queues + rate limits, internal only
+#   minio    S3-compatible photo storage, two private buckets
+#   minio-init  one-shot: buckets + two app users, each limited to its bucket
+#   api / worker  the same image; start-railway.cjs applies migrations first
+#   admin    static dashboard, built with VITE_API_URL baked in
+#
+# Only Caddy publishes ports (80, 443). Database, Redis and MinIO are never
+# exposed to the internet.
+#
+#   ./setup.sh writes .env.aws with fresh secrets, then:
+#   docker compose --env-file .env.aws up -d --build
+# ---------------------------------------------------------------------------
+
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+  image: kinnred-api:latest
+  env_file: [.env.aws]
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    minio-init: { condition: service_completed_successfully }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      STORAGE_DOMAIN: ${STORAGE_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  postgres:
+    image: postgis/postgis:17-3.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kinnred
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: kinnred
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kinnred -d kinnred']
+      interval: 5s
+      retries: 20
+    shm_size: 128mb
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD}']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    restart: unless-stopped
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_SERVER_URL: https://${STORAGE_DOMAIN}
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'mc ready local || curl -fs http://localhost:9000/minio/health/live']
+      interval: 5s
+      retries: 30
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    restart: 'no'
+    depends_on:
+      minio: { condition: service_healthy }
+    env_file: [.env.aws]
+    entrypoint: ['/bin/sh', '/init/minio-init.sh']
+    volumes: [./minio-init.sh:/init/minio-init.sh:ro]
+
+  api:
+    <<: *app
+    environment: { APP_PROCESS: api }
+    expose: ['3000']
+
+  worker:
+    <<: *app
+    environment: { APP_PROCESS: worker }
+
+  admin:
+    build:
+      context: ../../../admin
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    image: kinnred-admin:latest
+    restart: unless-stopped
+    environment: { PORT: '8080' }
+    expose: ['8080']
+
+volumes:
+  caddy-data:
+  caddy-config:
+  pg-data:
+  redis-data:
+  minio-data:
