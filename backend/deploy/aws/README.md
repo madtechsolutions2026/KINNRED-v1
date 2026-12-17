@@ -42,8 +42,10 @@ It prints a one-time password. Sign in at the admin URL and change it.
 
 ## 4. Point the app at the server
 
-In `mobile/eas.json`, set `EXPO_PUBLIC_API_URL` to the API URL from step 2 in
-the profile you build, then `npx eas build`.
+Set `PRODUCTION_API_URL` in `mobile/src/lib/api.js` to the API URL from step 2,
+then build the app as in `mobile/ANDROID_STUDIO.md`. Push needs `PUSH_PROVIDER=fcm`
+and `FCM_SERVICE_ACCOUNT_JSON` in `.env.aws` (type the key into the server; never
+paste it into chat or Git).
 
 ## Everyday commands (in /opt/kinnred/backend/deploy/aws, with sudo)
 

@@ -25,7 +25,7 @@ swapped without touching the calling service.
 | 2 | **KYC / liveness** | `isVerified`, gates circle creation | 🟡 Mock (auto-approves) | Per verification attempt |
 | 3 | **Object storage (R2/S3)** | Profile media + KYC documents | 🟢 Real SDK wired | Stored GB + operations |
 | 4 | ~~**LLM categorization**~~ | ~~Circle category on creation~~ | ❌ Removed (D-058) | — |
-| 5 | **Push (Expo → FCM / APNs)** | Ping, message, circle, plan, verification pushes | 🟡 Built; `PUSH_PROVIDER=log` until credentials are set (D-076) | Free, see notes |
+| 5 | **Push (Firebase Cloud Messaging → Android / APNs)** | Ping, message, circle, plan, verification pushes | 🟡 Built; `PUSH_PROVIDER=log` until credentials are set (D-082) | Free, see notes |
 
 🟢 real vendor · 🟡 mock stands in, vendor undecided · ⚪ not yet built
 
@@ -145,20 +145,20 @@ row here, built to the async-worker contract in §5 of CLAUDE.md, and this secti
 
 ---
 
-## 5 · Push notifications — Expo push service (D-076)
+## 5 · Push notifications — Firebase Cloud Messaging (D-082, was Expo in D-076)
 
 | | |
 |---|---|
 | **Boundary** | `backend/src/modules/notifications/push/push-provider.interface.ts` (`PUSH_PROVIDER`) |
-| **Current impl** | `log-push.provider.ts` (default) or `expo-push.provider.ts` when `PUSH_PROVIDER=expo` |
+| **Current impl** | `log-push.provider.ts` (default) or `fcm-push.provider.ts` when `PUSH_PROVIDER=fcm`. `expo-push.provider.ts` remains only for app builds older than D-082 |
 | **Runs in** | Worker only — queue `NOTIFICATIONS` |
-| **Vendor** | Expo push service, which relays to FCM (Android) + APNs (iOS) |
-| **Setup** | Android: FCM V1 service-account key uploaded to the EAS project, plus `google-services.json` in the app build. iOS: APNs key via EAS. Optional `EXPO_ACCESS_TOKEN` if enhanced push security is on |
+| **Vendor** | Firebase Cloud Messaging HTTP v1, direct (Android; iOS through FCM's APNs bridge) |
+| **Setup** | Server: `FCM_SERVICE_ACCOUNT_JSON` = Firebase service-account key (raw JSON or base64), entered on the server only. App: `google-services.json` per Android app id (`android/app/src/<flavor>/`). iOS: `GoogleService-Info.plist` + APNs key uploaded in the Firebase console |
 | **Cost driver** | **Both are free at any volume we will reach.** Listed because it's an external dependency with a failure and quota surface, not because it bills |
 
 Dispatched from a queue; token invalidation feedback processed asynchronously. The real risk here is
-quota and reputation, not spend — and it becomes a paid line item the moment a relay (Expo's push
-service, OneSignal, Firebase paid tiers) is introduced. **If a relay is chosen, revisit this entry.**
+quota and reputation, not spend. There is no relay any more (Expo's was removed in D-082); if
+one is introduced (OneSignal, Firebase paid tiers), revisit this entry.
 
 ---
 

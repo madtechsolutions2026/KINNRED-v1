@@ -355,10 +355,17 @@ export const envSchema = z
       .max(365)
       .default(90),
 
-    /// S10 push delivery adapter (D-076). `log` writes the would-be push to
-    /// the worker log and sends nothing; `expo` delivers through the Expo push
-    /// service, which fronts FCM (Android) and APNs (iOS).
-    PUSH_PROVIDER: z.enum(['log', 'expo']).default('log'),
+    /// S10 push delivery adapter (D-076, D-082). `log` writes the would-be
+    /// push to the worker log and sends nothing; `fcm` delivers through
+    /// Firebase Cloud Messaging (Android, and iOS via FCM's APNs bridge);
+    /// `expo` is the old Expo push relay, kept only for app builds older than
+    /// D-082.
+    PUSH_PROVIDER: z.enum(['log', 'fcm', 'expo']).default('log'),
+
+    /// Firebase service-account key (JSON, or the same JSON base64-encoded).
+    /// Required when PUSH_PROVIDER=fcm. Firebase console -> Project settings ->
+    /// Service accounts -> Generate new private key.
+    FCM_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
 
     /// Optional. Only needed if "enhanced push security" is turned on for the
     /// Expo project; without it the Expo push API accepts unauthenticated sends.

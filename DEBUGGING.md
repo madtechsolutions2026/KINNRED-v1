@@ -10,7 +10,7 @@ It tells you which file to open first.
 |---|---|---|---|
 | API server | `backend/` | NestJS, **TypeScript** | Railway (`api-production-ffe7.up.railway.app`) |
 | Worker (photos, sweeps, push) | `backend/` (`src/worker.ts`) | same code, second process | Railway, separate service |
-| Mobile app | `mobile/` | Expo / React Native, **plain JS** | phones |
+| Mobile app | `mobile/` | React Native (no Expo), **plain JS** | phones |
 | Admin dashboard | `admin/` | React + Vite, **plain JS** | static site |
 
 The backend stays TypeScript on purpose: Prisma generates a typed database
@@ -60,13 +60,14 @@ allowed) → `*.spec.ts` (tests).
 - **Server won't start, "Invalid environment configuration".** The message lists
   each bad variable. Compare `.env` to `backend/.env.example`.
 - **"MockKycProvider must never run in production".** Set `KYC_PROVIDER=manual`.
-- **App crashes on launch in a store build.** `EXPO_PUBLIC_API_URL` is missing
-  from that build profile in `mobile/eas.json`.
+- **Release build talks to the wrong server.** It uses `PRODUCTION_API_URL` in
+  `mobile/src/lib/api.js` unless `KINNRED_API_URL` was set when it was built.
 - **`Prisma ... does not exist` / column errors.** A migration wasn't applied:
   run `npm run db:deploy` against that database.
 - **Photo never appears.** The worker is down, or its `STORAGE_*` env differs from the API's.
 - **Push works on preview, not on release.** Release package `app.kinnred.mobile`
-  isn't registered in Firebase yet.
+  isn't registered in Firebase yet (no `android/app/src/production/google-services.json`).
+- **No pushes at all.** The worker needs `PUSH_PROVIDER=fcm` and `FCM_SERVICE_ACCOUNT_JSON`.
 
 ## Changing the database
 
@@ -89,8 +90,9 @@ npm run typecheck          # type errors without building
 npm run db:studio          # browse the database in a web page
 
 # mobile
-npx expo start             # dev server; press a / i for emulator
-npx expo export --platform android   # quick "does it compile" check
+npm start                  # Metro dev server
+npm run android            # build + install the preview debug app on a phone
+npm run bundle:check       # quick "does it compile" check (see mobile/ANDROID_STUDIO.md)
 
 # admin
 npm run dev                # http://localhost:5173

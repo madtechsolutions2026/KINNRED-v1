@@ -1,35 +1,34 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
+
+/** Where release builds talk to (the AWS server). Override with KINNRED_API_URL. */
+export const PRODUCTION_API_URL = 'https://api.13-236-170-15.sslip.io';
 
 /**
  * Resolve the API base URL.
  *
  * Priority:
- *  1. EXPO_PUBLIC_API_URL (set it for real devices / staging).
- *  2. Dev on web / iOS simulator  -> http://localhost:3000
- *  3. Dev on Android emulator     -> http://10.0.2.2:3000  (host loopback)
- *  4. Dev on a physical device via Expo Go -> the Metro host's LAN IP, :3000
+ *  1. KINNRED_API_URL, if set when the JS bundle is built
+ *     (e.g. `KINNRED_API_URL=https://staging... npm run android:apk`).
+ *  2. Release builds                -> PRODUCTION_API_URL (the AWS server)
+ *  3. Dev on Android emulator       -> http://10.0.2.2:3000  (host loopback)
+ *  4. Dev on a physical device      -> the Metro host's LAN IP, :3000
+ *  5. Dev on the iOS simulator      -> http://localhost:3000
  *
  * The backend serves everything under /api/v1 (see backend/src/main.ts) except
  * bare /health.
  */
 function resolveBaseUrl() {
-  const explicit = process.env.EXPO_PUBLIC_API_URL;
+  const explicit = process.env.KINNRED_API_URL;
   if (explicit) return explicit.replace(/\/+$/, '');
+  if (!__DEV__) return PRODUCTION_API_URL;
 
   const port = 3000;
-
-  if (__DEV__) {
-    if (Platform.OS === 'android') return `http://10.0.2.2:${port}`;
-    if (Platform.OS === 'web') return `http://localhost:${port}`;
-
-    const hostUri = Constants.expoConfig?.hostUri ?? '';
-    const host = hostUri.split(':')[0];
-    if (host) return `http://${host}:${port}`;
-    return `http://localhost:${port}`;
-  }
-
-  throw new Error('EXPO_PUBLIC_API_URL is not set for this build.');
+  // The JS bundle comes from Metro on the dev machine; the backend runs there too.
+  const scriptURL = NativeModules.SourceCode?.getConstants?.().scriptURL ?? '';
+  const host = scriptURL.match(/^https?:\/\/([^/:]+)/)?.[1];
+  if (host && host !== 'localhost' && host !== '127.0.0.1') return `http://${host}:${port}`;
+  if (Platform.OS === 'android') return `http://10.0.2.2:${port}`;
+  return `http://localhost:${port}`;
 }
 
 /** Scheme + host + port, no path. Used for the socket.io connection. */

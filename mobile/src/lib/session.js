@@ -1,39 +1,30 @@
-import { Platform } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import * as Keychain from 'react-native-keychain';
 
 /**
  * Persisted session. Kept deliberately small — the access token is short-lived
  * (15m, see backend JWT_ACCESS_TTL) and the refresh token is the real
  * credential, so both must survive an app restart.
+ *
+ * Stored in the iOS Keychain / Android Keystore-backed storage, never in plain
+ * AsyncStorage.
  */
 const KEY = 'kinnred.session.v1';
 
-/**
- * SecureStore is native-only. On web it throws, so fall back to localStorage —
- * acceptable for the dev web target we use to iterate on screens; a real web
- * client would need a different strategy.
- */
-const webStore = {
-  getItem: (k) =>
-    Promise.resolve(typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null),
-  setItem: (k, v) => {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(k, v);
-    return Promise.resolve();
+const store = {
+  async getItem(k) {
+    const found = await Keychain.getGenericPassword({ service: k });
+    return found ? found.password : null;
   },
-  removeItem: (k) => {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(k);
-    return Promise.resolve();
+  async setItem(k, v) {
+    await Keychain.setGenericPassword('session', v, {
+      service: k,
+      accessible: Keychain.ACCESSIBLE.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    });
+  },
+  async removeItem(k) {
+    await Keychain.resetGenericPassword({ service: k });
   },
 };
-
-const store =
-  Platform.OS === 'web'
-    ? webStore
-    : {
-        getItem: (k) => SecureStore.getItemAsync(k),
-        setItem: (k, v) => SecureStore.setItemAsync(k, v),
-        removeItem: (k) => SecureStore.deleteItemAsync(k),
-      };
 
 export async function loadSession() {
   try {

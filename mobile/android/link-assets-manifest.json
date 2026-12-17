@@ -1,0 +1,45 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "assets/app-fonts/LiberationSans-Bold.ttf",
+      "sha1": "4e5ee6e5de4d35337f7d14fa43222908e28e2d8d"
+    },
+    {
+      "path": "assets/app-fonts/LiberationSans.ttf",
+      "sha1": "822a13649cfa7475343d52bfb2db9f0358a36822"
+    },
+    {
+      "path": "assets/app-fonts/Newsreader.ttf",
+      "sha1": "1f3f33594af32d544aaaad15490f86dbc176da7c"
+    },
+    {
+      "path": "assets/app-fonts/PlusJakartaSans-Bold.ttf",
+      "sha1": "606f1b32433c9b6902d97c657f9b3a2f89bab582"
+    },
+    {
+      "path": "assets/app-fonts/PlusJakartaSans-Medium.ttf",
+      "sha1": "c328c76cab7078b89d925d73809f03c12a00143a"
+    },
+    {
+      "path": "assets/app-fonts/PlusJakartaSans-SemiBold.ttf",
+      "sha1": "576ccf10be11652fc309f3682a327a98847c596e"
+    },
+    {
+      "path": "assets/app-fonts/PlusJakartaSans.ttf",
+      "sha1": "ea07d33f23fb6c4856a642d035c463dc99a7f88a"
+    },
+    {
+      "path": "assets/app-fonts/SpaceGrotesk-Bold.ttf",
+      "sha1": "14f3d7d974d0232f0fba31566783b2c262b4d2a2"
+    },
+    {
+      "path": "assets/app-fonts/SpaceGrotesk-Medium.ttf",
+      "sha1": "7d2fe2b9e0c9e76ab5bebf7cd766acd1d5c4dcbb"
+    },
+    {
+      "path": "assets/app-fonts/SpaceGrotesk-SemiBold.ttf",
+      "sha1": "e99da7dd55ac9ed7675a533c5a98cd7797613a67"
+    }
+  ]
+}

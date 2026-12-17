@@ -1,3 +1,9 @@
-# Expo HAS CHANGED
+# Kinnred mobile — plain React Native 0.86 (no Expo)
 
-Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
+Expo was removed (D-082). Do not add `expo-*` packages or Expo commands.
+
+- Navigation: React Navigation 7, wrapped by `src/lib/router.js` so screens use
+  path-style calls (`router.push('/circles/abc')`). New screens: add the route to
+  `ROUTES` in `router.js` and the screen to `src/navigation/RootNavigator.jsx`.
+- Native code lives in `android/` and `ios/` and is edited by hand.
+- Build and run steps: `ANDROID_STUDIO.md`.

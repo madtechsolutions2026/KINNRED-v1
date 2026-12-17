@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Screen } from './Screen';
 import { AppText } from './AppText';
 import { radius, spacing } from '@/theme/tokens';

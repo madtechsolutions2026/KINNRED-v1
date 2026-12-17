@@ -2118,7 +2118,7 @@ values only). The mobile client now reloads page one after its location write
 succeeds, so the first list is ranked against the fresh position, not the last one.
 
 
-## D-076 — Push notifications (S10) via the Expo push service (2026-12-07)
+## D-076 — Push notifications (S10) via the Expo push service (2026-12-07) — delivery superseded by D-082
 
 **Delivery:** the app is Expo (EAS builds/updates), so tokens are Expo push tokens
 and the worker sends through Expo's push API, which fronts FCM and APNs. One token
@@ -2258,3 +2258,30 @@ verification. Either sign a vendor (Persona/Onfido — a new adapter in
 `verification/kyc/`), or explicitly approve a secure, audited KYC-image view for
 admins. Until then, treat "verified" as "reviewed by the team", not
 "identity-checked".
+
+## D-082 — Drop Expo: plain React Native app, Firebase push (2026-12-17)
+
+Reverses the Expo parts of D-076 and the "Expo + EAS" app setup. The owner
+decided not to use Expo any more.
+
+- **Mobile** is a plain React Native 0.86 project with `android/` and `ios/`
+  checked in. Expo Router → React Navigation 7 behind a small path-based shim
+  (`mobile/src/lib/router.js`) so screens kept their `router.push('/x')` calls.
+  Each Expo library was swapped for a community one (keychain, geolocation,
+  image-crop-picker, linear-gradient, haptic-feedback, bootsplash, vector-icons).
+  No EAS builds or over-the-air updates: builds come from Android Studio /
+  Gradle and Xcode.
+- **API URL** is `KINNRED_API_URL` at bundle time, else the production URL in
+  release builds, else the Metro host in debug (`mobile/src/lib/api.js`).
+- **Push** goes straight to Firebase Cloud Messaging (HTTP v1), not through
+  exp.host: `PUSH_PROVIDER=fcm` plus `FCM_SERVICE_ACCOUNT_JSON` on the server.
+  The app registers its FCM token; foreground and tap handling use Notifee.
+  `DeviceToken.provider` is now set from the token's shape ("fcm" or "expo"),
+  and the DTO accepts both so old installs can still register. FCM drops a
+  leftover Expo token as invalid the first time it is tried, so the switch
+  cleans itself up. The `expo` adapter stays only until no old build is in use.
+- **Costs of the switch:** testers are signed out once (session storage moved
+  from expo-secure-store to the keychain); the Play upload key must be
+  downloaded from EAS before the first non-EAS release if the app was already
+  uploaded with an EAS-managed key; iOS push needs an APNs key in Firebase and
+  `GoogleService-Info.plist`.

@@ -16,6 +16,11 @@ import { PUSH_JOB, type PushJob } from './notifications.types';
  * user's action, not part of it: a Redis hiccup must not turn "send message"
  * into a 500 after the message was already written.
  */
+/** Which adapter understands a token: Expo's are bracketed, FCM's are not. */
+function providerFor(token: string): string {
+  return /^(ExponentPushToken|ExpoPushToken)\[/.test(token) ? 'expo' : 'fcm';
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -36,7 +41,7 @@ export class NotificationsService {
   async registerDevice(userId: string, token: string, platform: PushPlatform) {
     await this.prisma.deviceToken.upsert({
       where: { token },
-      create: { userId, token, platform, provider: 'expo' },
+      create: { userId, token, platform, provider: providerFor(token) },
       update: { userId, platform, lastSeenAt: new Date() },
     });
     return { registered: true };

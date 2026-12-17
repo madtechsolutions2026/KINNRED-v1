@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /**
  * Raw design tokens for Kinnred mobile.
  *
@@ -70,12 +71,17 @@ export const radius = {
   pill: 999,
 };
 
+// Android finds a font by its file name in android/app/src/main/assets/fonts,
+// iOS by the font's PostScript name. Only these two differ.
+const NEWSREADER = Platform.select({ ios: 'Newsreader16pt-Regular', default: 'Newsreader' });
+const JAKARTA = Platform.select({ ios: 'PlusJakartaSans-Regular', default: 'PlusJakartaSans' });
+
 export const fontFamily = {
-  display: 'Newsreader',
-  displayMedium: 'Newsreader',
-  displaySemibold: 'Newsreader',
-  displayBold: 'Newsreader',
-  body: 'PlusJakartaSans',
+  display: NEWSREADER,
+  displayMedium: NEWSREADER,
+  displaySemibold: NEWSREADER,
+  displayBold: NEWSREADER,
+  body: JAKARTA,
   bodyMedium: 'PlusJakartaSans-Medium',
   bodySemibold: 'PlusJakartaSans-SemiBold',
   bodyBold: 'PlusJakartaSans-Bold',

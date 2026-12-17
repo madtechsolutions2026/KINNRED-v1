@@ -7,6 +7,7 @@ import { NotificationsProcessor } from './processors/notifications.processor';
 import { PUSH_PROVIDER } from './push/push-provider.interface';
 import { LogPushProvider } from './push/log-push.provider';
 import { ExpoPushProvider } from './push/expo-push.provider';
+import { FcmPushProvider } from './push/fcm-push.provider';
 
 /** S10 worker side: the consumer and the vendor adapter (D-076). */
 @Module({
@@ -16,14 +17,17 @@ import { ExpoPushProvider } from './push/expo-push.provider';
     NotificationsProcessor,
     LogPushProvider,
     ExpoPushProvider,
+    FcmPushProvider,
     {
       provide: PUSH_PROVIDER,
-      inject: [APP_CONFIG, LogPushProvider, ExpoPushProvider],
+      inject: [APP_CONFIG, LogPushProvider, ExpoPushProvider, FcmPushProvider],
       useFactory: (
         config: AppConfig,
         log: LogPushProvider,
         expo: ExpoPushProvider,
+        fcm: FcmPushProvider,
       ) => {
+        if (config.PUSH_PROVIDER === 'fcm') return fcm;
         if (config.PUSH_PROVIDER === 'expo') return expo;
         if (config.NODE_ENV === 'production') {
           new Logger('Push').warn(

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/lib/router';
 import Svg, { Path } from 'react-native-svg';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';

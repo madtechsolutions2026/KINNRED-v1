@@ -13,8 +13,8 @@ matters because some steps take days.
 - [x] **Manual verification** mode `KYC_PROVIDER=manual`, safe in production (D-081)
 - [x] Tappable Terms / Guidelines / Privacy on the sign-in screen and in Myspace, plus "Contact support"
 - [x] Permissions trimmed: no microphone, location "while using" only, no background location
-- [x] iPhone-only (`supportsTablet: false`), encryption export flag set (`ITSAppUsesNonExemptEncryption: false`)
-- [x] Production build gets the API URL (`mobile/eas.json` → production → `EXPO_PUBLIC_API_URL`)
+- [x] iPhone-only (`TARGETED_DEVICE_FAMILY = 1`), encryption export flag set (`ITSAppUsesNonExemptEncryption: false`)
+- [x] Production build gets the API URL (`PRODUCTION_API_URL` in `mobile/src/lib/api.js`)
 - [x] Design-preview screen redirects away in release builds
 
 ## Blockers only you can clear
@@ -48,13 +48,14 @@ Both API and worker need the same values. Migrations run by themselves on deploy
 
 Is `api-production-ffe7.up.railway.app` your real production server? I put it
 in the production build because it's the only one. If you'll use a proper
-domain (e.g. `api.kinnred.com`), change it in `mobile/eas.json` before building.
+domain (e.g. `api.kinnred.com`), change `PRODUCTION_API_URL` in `mobile/src/lib/api.js` before building.
 
 ### 4. Push notifications for the release app
 Firebase currently knows only the preview app (`app.kinnred.preview`).
 - Firebase console → add Android app `app.kinnred.mobile` → download its
-  `google-services.json`. Ask me to wire it in for release builds.
-- Apple: create an **APNs key** in the developer portal; `eas credentials` uploads it.
+  `google-services.json` → save it as `mobile/android/app/src/production/google-services.json`.
+- Apple: create an **APNs key** in the developer portal and upload it in the Firebase console
+  (Project settings → Cloud Messaging); add `GoogleService-Info.plist` to `mobile/ios/Kinnred`.
 
 ### 5. Website
 Deploy `kinnred-landing` so these open on a phone:
@@ -71,14 +72,17 @@ The guidelines page must say there is **no tolerance for abusive content or user
 
 ## Build and submit
 
+No EAS any more (D-082). Full steps, including the upload key and version code,
+are in `mobile/ANDROID_STUDIO.md`.
+
 ```bash
 cd mobile
-npm install                       # after the JS conversion
-npx eas build -p android --profile production
-npx eas build -p ios --profile production
-npx eas submit -p android         # uploads to the closed-testing track as a draft
-npx eas submit -p ios             # uploads to TestFlight
+npm install
+npm run android:release           # -> android/app/build/outputs/bundle/productionRelease/*.aab
 ```
+
+Upload the `.aab` in Play Console (closed-testing track). iOS: archive in Xcode on a
+Mac and upload to TestFlight from the Organizer.
 
 ## Store listing answers
 

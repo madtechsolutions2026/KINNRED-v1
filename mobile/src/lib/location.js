@@ -1,16 +1,48 @@
-import * as Location from 'expo-location';
+import { PermissionsAndroid, Platform } from 'react-native';
+import Geolocation from '@react-native-community/geolocation';
+
+Geolocation.setRNConfiguration({
+  skipPermissionRequests: false,
+  authorizationLevel: 'whenInUse',
+  locationProvider: 'auto',
+});
+
+async function requestPermission() {
+  if (Platform.OS === 'android') {
+    const result = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+    );
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  }
+  return new Promise((resolve) => {
+    Geolocation.requestAuthorization(
+      () => resolve(true),
+      () => resolve(false),
+    );
+  });
+}
+
+function currentPosition() {
+  return new Promise((resolve, reject) => {
+    Geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: false,
+      timeout: 20000,
+      maximumAge: 60000,
+    });
+  });
+}
 
 /**
  * Ask for foreground location permission and read a single coarse fix.
  *
- * `Accuracy.Low` on purpose: the Grid only needs neighbourhood-level position,
+ * Low accuracy on purpose: the Grid only needs neighbourhood-level position,
  * the server fuzzes it further, and low accuracy is faster and less of a
  * battery / privacy cost.
  */
 export async function getCurrentLocation() {
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
+    const granted = await requestPermission();
+    if (!granted) {
       return {
         ok: false,
         reason: 'denied',
@@ -18,24 +50,29 @@ export async function getCurrentLocation() {
       };
     }
 
-    const services = await Location.hasServicesEnabledAsync();
-    if (!services) {
+    const pos = await currentPosition();
+    return { ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude };
+  } catch (e) {
+    // GeolocationError codes: 1 permission denied, 2 position unavailable
+    // (location services off), 3 timeout.
+    if (e?.code === 1) {
+      return {
+        ok: false,
+        reason: 'denied',
+        message: 'Location permission is off. Enable it in Settings to see people near you.',
+      };
+    }
+    if (e?.code === 2) {
       return {
         ok: false,
         reason: 'unavailable',
         message: 'Location services are turned off on this device.',
       };
     }
-
-    const pos = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Low,
-    });
-    return { ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude };
-  } catch (e) {
     return {
       ok: false,
       reason: 'error',
-      message: e instanceof Error ? e.message : 'Couldn’t get your location.',
+      message: e?.message || 'Couldn’t get your location.',
     };
   }
 }

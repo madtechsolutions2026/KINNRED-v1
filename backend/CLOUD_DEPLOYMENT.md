@@ -6,7 +6,7 @@ This deployment is an open demo, enabled at the project owner’s request. It is
 - API: https://api-production-ffe7.up.railway.app
 - Health: /health
 - Storage: https://storage-production-882b.up.railway.app
-- Expo preview project: https://expo.dev/accounts/madtech2026/projects/kinnred-preview
+- Expo preview project (no longer used since D-082): https://expo.dev/accounts/madtech2026/projects/kinnred-preview
 
 ## Authentication
 
@@ -33,18 +33,17 @@ of the app and Git. Buckets are private; clients receive short-lived signed URLs
 
 ## Mobile build
 
-The preview EAS profile sets APP_VARIANT=preview and EXPO_PUBLIC_API_URL to the HTTPS
-API above. app.config.js gives preview builds their own package and Expo project.
-The original release identifiers in app.json remain unchanged. EAS uploads exclude
-local native projects, dependencies, generated output and environment secrets.
+No EAS builds since D-082. The `preview` Android flavor (`app.kinnred.preview`)
+is the testing app; release builds use `PRODUCTION_API_URL` in mobile/src/lib/api.js
+or `KINNRED_API_URL` at build time. Steps: mobile/ANDROID_STUDIO.md.
 
 ## Before a real-user release
 
 Implement and configure a real SMS provider and identity-verification provider;
 replace shared-token administrator access; complete the production security and
 operations work listed in DEPLOYMENT.md (including backups, retention and logging).
-Use NODE_ENV=production and APP_STAGE=production, and remove DEV_FIXED_OTP. Configure
-the authorized release Expo project and production API URL before building a release.
+Use NODE_ENV=production and APP_STAGE=production, and remove DEV_FIXED_OTP. Set the
+production API URL (mobile/src/lib/api.js) before building a release.
 Migrate railway.json configuration before Railway's stated 2026-12-01 cutoff.
 
 

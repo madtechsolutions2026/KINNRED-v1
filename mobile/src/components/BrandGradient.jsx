@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import LinearGradient from 'react-native-linear-gradient';
 import { StyleSheet } from 'react-native';
 export function BrandGradient() {
   return (

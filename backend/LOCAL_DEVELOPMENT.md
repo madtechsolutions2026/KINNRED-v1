@@ -25,12 +25,13 @@ Preloading dotenv preserves the configured browser origin allowlist.
 After source changes: npm run db:generate, npm run build, then restart.
 Apply future checked-in migrations only to this development database with npm run db:deploy.
 
-## Expo
+## Mobile app
 
-The currently running Expo server uses EXPO_PUBLIC_API_URL=http://192.168.1.6:3000.
-Both phone and PC must be on the same Wi-Fi. Reload Expo Go after the API starts.
-The PC browser can use the same API address. If the Wi-Fi IP changes, update
-EXPO_PUBLIC_API_URL, backend CORS_ORIGINS, and the storage endpoint, then restart.
+The debug app (no Expo since D-082) calls the API on the computer running Metro,
+port 3000. Over USB: `adb reverse tcp:3000 tcp:3000`. To force an address, start
+Metro with `KINNRED_API_URL=http://192.168.1.6:3000 npm start -- --reset-cache`.
+If the Wi-Fi IP changes, update that, backend CORS_ORIGINS and the storage
+endpoint, then restart. See mobile/ANDROID_STUDIO.md.
 
 ## Storage status
 
@@ -47,7 +48,7 @@ health use the running PostgreSQL and Redis services independently of storage.
 - All nine checked-in database migrations applied successfully.
 - Health returns HTTP 200 / status ok on localhost and the current Wi-Fi address.
 - Protected profile endpoint returns 401 without credentials.
-- Browser CORS allows the local Expo origin on port 8083.
+- Browser CORS allows the local web origin on port 8083 (from the Expo era; the app no longer has a web build).
 - Synthetic OTP request and verification return registration_required.
 
 No production or existing project databases were used.

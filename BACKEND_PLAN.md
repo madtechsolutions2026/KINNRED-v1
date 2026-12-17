@@ -606,4 +606,4 @@ notification body leaks gated content.
 | KYC / liveness vendor | nothing — mock ships behind a swappable interface (D-039) | Open |
 | Admin identity model to replace the shared `x-admin-token` | S11 | ✅ **Resolved** — D-077 |
 | Re-ping allowed after rejection? | S5 | ✅ **Resolved** — no, and enforced by the unique pair key rather than a check (D-042) |
-| Expo vs bare React Native | S10 client contracts | ✅ Expo (D-076) |
+| Expo vs bare React Native | S10 client contracts | ✅ Plain React Native + FCM (D-082; was Expo in D-076) |
