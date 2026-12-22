@@ -48,7 +48,13 @@ export type PushJob =
       planId: string;
       accepted: boolean;
     }
-  | { kind: 'VERIFICATION_DECIDED'; recipientId: string; approved: boolean };
+  | { kind: 'VERIFICATION_DECIDED'; recipientId: string; approved: boolean }
+  /**
+   * A test push an owner sent from the admin dashboard. The text lives in the
+   * admin audit row (metadata.title / metadata.body), not in the job, so no
+   * message content sits in Redis — the same rule as every other kind.
+   */
+  | { kind: 'ADMIN_TEST'; recipientId: string; auditId: string };
 
 export type PushKind = PushJob['kind'];
 

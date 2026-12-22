@@ -34,6 +34,7 @@ import {
   ReasonDto,
   ReportListQueryDto,
   ResolveReportDto,
+  TestNotificationDto,
   UpdateAdminDto,
   UserListQueryDto,
   VerificationListQueryDto,
@@ -94,6 +95,20 @@ export class AdminController {
   @ApiOperation({ summary: 'Headline numbers for the overview page' })
   stats() {
     return this.admin.stats();
+  }
+
+  // ---------------------------------------------------------- notifications
+
+  @Post('notifications/test')
+  @HttpCode(HttpStatus.OK)
+  @AdminRoles(AdminRole.OWNER)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Send a test push to one user (owners only)' })
+  sendTestNotification(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Body() dto: TestNotificationDto,
+  ) {
+    return this.admin.sendTestNotification(admin, dto.publicShortId, dto.title, dto.body);
   }
 
   // ------------------------------------------------------------------ users

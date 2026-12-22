@@ -220,6 +220,25 @@ export class NotificationsDispatcher {
           data: { type: job.kind },
         };
 
+      case 'ADMIN_TEST': {
+        const row = await this.prisma.adminAuditLog.findUnique({
+          where: { id: job.auditId },
+          select: { action: true, metadata: true },
+        });
+        const meta = (row?.metadata ?? {}) as { title?: unknown; body?: unknown };
+        if (row?.action !== 'notification.test' || typeof meta.title !== 'string' || typeof meta.body !== 'string') {
+          this.logger.warn(`ADMIN_TEST push ${job.auditId}: audit row missing or malformed`);
+          return null;
+        }
+        return {
+          recipientIds: [job.recipientId],
+          actorId: null,
+          title: meta.title,
+          body: meta.body,
+          data: { type: job.kind },
+        };
+      }
+
       default: {
         const unknown: never = job;
         this.logger.warn(`Unknown push kind ${JSON.stringify(unknown)}`);

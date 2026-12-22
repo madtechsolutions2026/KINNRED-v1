@@ -2330,3 +2330,18 @@ fine for testing, to be decided before real users.
 
 **Revisit** if monthly OTA users or bundle sizes make Railway storage egress
 costly, or if iOS ships (needs the same native step in AppDelegate).
+
+## D-084 — Owner-only test push from the admin dashboard (2026-12-22)
+
+For testing push end to end, owners can send a push to one user from the
+dashboard (Notifications page → `POST /admin/notifications/test`, owners only,
+10/minute). The title and body are stored in the admin audit row
+(`action: notification.test`, metadata) and the queued job carries only that
+row's id (`kind: ADMIN_TEST`), keeping the rule that no message content sits in
+Redis (D-076). Delivery uses the normal worker path, blocks/suspension included.
+The endpoint reports how many devices the user has registered, so "0" makes a
+missing permission obvious. Not a broadcast tool: one user at a time, audited.
+
+The first owner account was created on Railway by running
+`scripts/create-admin.js` once on the worker service; its one-time password
+went only to the Railway deploy log.

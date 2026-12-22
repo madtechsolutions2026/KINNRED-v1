@@ -169,3 +169,24 @@ export class ResolveReportDto {
   @IsBoolean()
   suspendUser?: boolean;
 }
+
+/** Owner-only test push from the dashboard (D-084). */
+export class TestNotificationDto {
+  @ApiProperty({ example: 'KVB3CN6DB0', description: "The user's public profile id (Myspace)" })
+  @Transform(trim)
+  @IsString()
+  @Length(4, 32)
+  publicShortId!: string;
+
+  @ApiProperty({ example: 'Hello from Kinnred' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  title!: string;
+
+  @ApiProperty({ example: 'This is a test notification.' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 140)
+  body!: string;
+}

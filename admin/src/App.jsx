@@ -10,6 +10,7 @@ import { Circles } from './pages/Circles';
 import { Audit } from './pages/Audit';
 import { Admins } from './pages/Admins';
 import { Account } from './pages/Account';
+import { Notifications } from './pages/Notifications';
 
 export function App() {
   const { me, ready, logout } = useAuth();
@@ -38,6 +39,7 @@ export function App() {
           <NavLink to="/verification">Verification</NavLink>
           <NavLink to="/circles">Circles</NavLink>
           <NavLink to="/audit">Audit log</NavLink>
+          {isOwner && <NavLink to="/notifications">Notifications</NavLink>}
           {isOwner && <NavLink to="/admins">Admins</NavLink>}
         </nav>
         <div className="sidebar-foot">
@@ -59,6 +61,7 @@ export function App() {
           <Route path="/verification" element={<Verification />} />
           <Route path="/circles" element={<Circles />} />
           <Route path="/audit" element={<Audit />} />
+          {isOwner && <Route path="/notifications" element={<Notifications />} />}
           {isOwner && <Route path="/admins" element={<Admins />} />}
           <Route path="/account" element={<Account />} />
           <Route path="*" element={<Navigate to="/" replace />} />

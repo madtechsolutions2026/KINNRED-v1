@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { hashLowEntropySecret } from '../../common/crypto/secret-hash';
 import { VerificationService } from '../verification/verification.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AdminAuthService } from './admin-auth.service';
 import type { AuthenticatedAdmin } from './admin-auth.guard';
 import type {
@@ -66,6 +67,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly verification: VerificationService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------- overview
@@ -830,6 +832,33 @@ export class AdminService {
     if (owners === 0) {
       throw new BadRequestException('At least one active owner must remain');
     }
+  }
+
+  /**
+   * Test push to one user (D-084). Owner-only. The text is stored in the audit
+   * row and the queued job references that row, so it is recorded who sent
+   * what to whom and the queue carries no message content. Delivery goes
+   * through the normal worker path, so this also proves push works end to end.
+   * Returns how many devices the user has registered — 0 means the app never
+   * registered for push (permission denied, or not opened since install).
+   */
+  async sendTestNotification(
+    admin: AuthenticatedAdmin,
+    publicShortId: string,
+    title: string,
+    body: string,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { publicShortId },
+      select: { id: true, suspendedAt: true, _count: { select: { deviceTokens: true } } },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.suspendedAt) throw new ConflictException('User is suspended');
+
+    const entry = await this.audit(this.prisma, admin, 'notification.test', 'user', publicShortId, undefined, { title, body });
+    await this.notifications.enqueue({ kind: 'ADMIN_TEST', recipientId: user.id, auditId: entry.id });
+
+    return { queued: true, devices: user._count.deviceTokens };
   }
 
   private audit(

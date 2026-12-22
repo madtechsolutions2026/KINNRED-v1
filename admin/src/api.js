@@ -80,6 +80,9 @@ export const api = {
 
   stats: () => request('GET', '/stats'),
 
+  testNotification: (publicShortId, title, body) =>
+    request('POST', '/notifications/test', { publicShortId, title, body }),
+
   users: (p) => request('GET', `/users${qs(p)}`),
   user: (shortId) => request('GET', `/users/${encodeURIComponent(shortId)}`),
   suspend: (shortId, reason) =>
