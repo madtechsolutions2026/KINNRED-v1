@@ -1,0 +1,14 @@
+<!--
+  Preview (testing) flavor only. Merged into src/main/AndroidManifest.xml.
+
+  OTA update channel (D-083): preview installs receive updates published with
+  `hot-updater deploy -c preview`, never the store app's. The production
+  flavor sets nothing and uses Hot Updater's default channel, "production".
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <meta-data
+      android:name="com.hotupdater.CHANNEL"
+      android:value="preview" />
+  </application>
+</manifest>

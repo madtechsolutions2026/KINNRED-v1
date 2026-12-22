@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from '@/theme/theme';
 import { AuthProvider } from '@/lib/auth';
 import { navigationRef, notifyNavigationState } from '@/lib/router';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { hotUpdater } from '@/lib/hotUpdater';
 
 function Navigation() {
   const { colors, scheme } = useTheme();
@@ -35,7 +36,7 @@ function Navigation() {
   );
 }
 
-export default function App() {
+function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -52,3 +53,7 @@ export default function App() {
     </GestureHandlerRootView>
   );
 }
+
+// Release builds check for an over-the-air update on launch (D-083) without
+// blocking the first screen. Debug builds load JS from Metro, so they skip it.
+export default __DEV__ ? App : hotUpdater.wrap({ updateStrategy: 'appVersion' })(App);

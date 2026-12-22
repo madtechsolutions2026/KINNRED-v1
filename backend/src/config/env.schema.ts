@@ -391,6 +391,26 @@ export const envSchema = z
       .string()
       .regex(/^\d+[smhd]$/, 'ADMIN_SESSION_TTL must look like 8h, 60m or 1d')
       .default('8h'),
+
+    /// Over-the-air app updates (Hot Updater, D-083), served by this API at
+    /// /hot-updater. All-or-nothing (refine below): unset means OTA is off and
+    /// nothing else changes. OTA_DATABASE_URL is its OWN database on the same
+    /// server, so Hot Updater's tables never appear as drift to Prisma.
+    OTA_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\//, 'OTA_DATABASE_URL must be a postgres:// connection string')
+      .optional(),
+    OTA_STORAGE_ENDPOINT: z.string().url().optional(),
+    OTA_STORAGE_REGION: z.string().min(1).default('auto'),
+    OTA_STORAGE_BUCKET: z.string().min(1).optional(),
+    OTA_STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+    OTA_STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /// Bearer token for deploys/rollbacks (the hot-updater CLI). Never shipped
+    /// in the app — the app only reads the public update routes.
+    OTA_ADMIN_TOKEN: z
+      .string()
+      .min(32, 'OTA_ADMIN_TOKEN must be at least 32 characters — generate one')
+      .optional(),
   })
   // Cross-field checks. Per-field bounds cannot express these, and each one
   // fails silently at runtime rather than loudly: an inverted fuzz range
@@ -444,6 +464,20 @@ export const envSchema = z
   })
   .refine((c) => !c.STAGING_OPEN_REGISTRATION || (c.APP_STAGE === 'staging' && c.NODE_ENV === 'development' && !!c.DEV_FIXED_OTP), {
     path: ['STAGING_OPEN_REGISTRATION'], message: 'Open demo registration requires staging, development mode and an explicit fixed OTP',
+  })
+  .refine(
+    (c) => {
+      const set = [c.OTA_DATABASE_URL, c.OTA_STORAGE_ENDPOINT, c.OTA_STORAGE_BUCKET, c.OTA_STORAGE_ACCESS_KEY_ID, c.OTA_STORAGE_SECRET_ACCESS_KEY, c.OTA_ADMIN_TOKEN].filter(Boolean).length;
+      return set === 0 || set === 6;
+    },
+    {
+      path: ['OTA_DATABASE_URL'],
+      message: 'OTA settings are all-or-nothing: set OTA_DATABASE_URL, OTA_STORAGE_ENDPOINT, OTA_STORAGE_BUCKET, OTA_STORAGE_ACCESS_KEY_ID, OTA_STORAGE_SECRET_ACCESS_KEY and OTA_ADMIN_TOKEN together',
+    },
+  )
+  .refine((c) => !c.OTA_DATABASE_URL || c.OTA_DATABASE_URL !== c.DATABASE_URL, {
+    path: ['OTA_DATABASE_URL'],
+    message: 'OTA_DATABASE_URL must be a separate database from DATABASE_URL, or Prisma will see Hot Updater tables as drift',
   })
   .refine((c) => c.APP_STAGE !== 'production' || !!c.ADMIN_JWT_SECRET, {
     path: ['ADMIN_JWT_SECRET'],

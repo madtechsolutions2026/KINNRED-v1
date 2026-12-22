@@ -2285,3 +2285,48 @@ decided not to use Expo any more.
   downloaded from EAS before the first non-EAS release if the app was already
   uploaded with an EAS-managed key; iOS push needs an APNs key in Firebase and
   `GoogleService-Info.plist`.
+
+## D-083 — Over-the-air JS updates with self-hosted Hot Updater; hosting moved to Railway (2026-12-22)
+
+The owner wants app changes to reach installed phones when code is pushed,
+without building and sending a new APK each time. D-082 had dropped OTA along
+with Expo.
+
+- **Hot Updater 1.2.9, self-hosted**, not EAS Update. EAS Update's free plan
+  covers 1,000 monthly users — the pilot target in the client's launch plan —
+  and would bring an `expo-*` package back (AGENTS.md says no). Bitrise
+  CodePush was the other option (free to 100k users) but is a third-party
+  dependency; Hot Updater runs on infrastructure we already have.
+- **Served by the API** at `/hot-updater` (`backend/src/ota/hot-updater.ts`), not
+  a separate service: Railway's plan caps the number of services. It is plain
+  Express middleware outside `/api`, with its own database (`OTA_DATABASE_URL`,
+  database `hotupdater` on the same Postgres server — sharing the app database
+  would make Prisma see the tables as drift), its own bucket, and its own admin
+  token. `start-railway.cjs` creates and migrates that database before boot.
+- **Client routes are public** (no client API key): they serve only the app's
+  own bundle, which every APK already contains. Publishing and rollback need
+  `OTA_ADMIN_TOKEN`, checked in constant time, and never ship in the app.
+- **Channels per flavor:** the preview flavor's manifest sets channel
+  `preview`; production uses the default `production`. Test updates cannot
+  reach the store app.
+- **Strategy `appVersion`:** an update reaches only installs whose versionName
+  matches. Native changes (android/, ios/, new native libraries) need a new APK
+  and a versionName bump; the GitHub workflow refuses to publish when native
+  files changed.
+- **Publishing:** `.github/workflows/ota-update.yml` on every push to `no-expo`
+  that touches `mobile/` (preview, force-reload), or by hand for production.
+  Steps and secrets: OTA_UPDATES.md.
+- Verified end to end before shipping (local Postgres + S3 stand-in): deploy
+  builds a Hermes bundle, uploads it, records release v1; the preview channel's
+  update check returns it, production's does not; the artifact downloads.
+
+**Hosting (same day):** the AWS server stopped responding and the AWS console
+could not be reached, so the stack moved to a new Railway project ("kinnred"):
+api, worker, admin, PostGIS (`postgis/postgis:17-3.5` image with a volume),
+Redis, and Railway buckets for media, KYC and OTA bundles. Secrets were
+generated inside Railway. Railway buckets accept path-style requests from our
+S3 client. Note for DPDP: the buckets are in EU West (Amsterdam), not India —
+fine for testing, to be decided before real users.
+
+**Revisit** if monthly OTA users or bundle sizes make Railway storage egress
+costly, or if iOS ships (needs the same native step in AppDelegate).

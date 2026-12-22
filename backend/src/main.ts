@@ -8,6 +8,7 @@ import { AppModule } from './app.module';
 import { APP_CONFIG } from './config/config.module';
 import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
 import type { AppConfig } from './config/env.schema';
+import { mountOta } from './ota/hot-updater';
 
 /**
  * API entrypoint.
@@ -140,6 +141,10 @@ async function bootstrap(): Promise<void> {
   // in-flight work rather than draining it.
   app.enableShutdownHooks();
 
+  // OTA app updates at /hot-updater (D-083). Plain Express middleware, outside
+  // the /api prefix; must be mounted before listen() — see mountOta.
+  const otaMounted = mountOta(app.getHttpAdapter().getInstance());
+
   await app.listen(config.PORT);
 
   const logger = app.get(Logger);
@@ -147,6 +152,7 @@ async function bootstrap(): Promise<void> {
     `API listening on http://localhost:${config.PORT} (env: ${config.NODE_ENV})`,
   );
   logger.log(`Health: http://localhost:${config.PORT}/health`);
+  logger.log(otaMounted ? 'OTA updates: /hot-updater' : 'OTA updates: off (OTA_* not set)');
   // The effective trust-proxy value decides whether per-IP rate limits see the
   // real client — worth printing so a misconfigured deploy is visible at boot.
   logger.log(

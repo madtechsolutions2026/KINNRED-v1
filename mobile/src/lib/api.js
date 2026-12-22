@@ -1,7 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 
-/** Where release builds talk to (the AWS server). Override with KINNRED_API_URL. */
-export const PRODUCTION_API_URL = 'https://api.13-236-170-15.sslip.io';
+/** Where release builds talk to (the Railway server). Override with KINNRED_API_URL. */
+export const PRODUCTION_API_URL = 'https://api-production-f32dede0.up.railway.app';
 
 /**
  * Resolve the API base URL.
@@ -9,7 +9,7 @@ export const PRODUCTION_API_URL = 'https://api.13-236-170-15.sslip.io';
  * Priority:
  *  1. KINNRED_API_URL, if set when the JS bundle is built
  *     (e.g. `KINNRED_API_URL=https://staging... npm run android:apk`).
- *  2. Release builds                -> PRODUCTION_API_URL (the AWS server)
+ *  2. Release builds                -> PRODUCTION_API_URL (the Railway server)
  *  3. Dev on Android emulator       -> http://10.0.2.2:3000  (host loopback)
  *  4. Dev on a physical device      -> the Metro host's LAN IP, :3000
  *  5. Dev on the iOS simulator      -> http://localhost:3000

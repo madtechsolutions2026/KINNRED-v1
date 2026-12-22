@@ -49,3 +49,9 @@ ios/*.xcworkspace/xcuserdata/
 ios/*.xcodeproj/xcuserdata/
 vendor/bundle/
 .bundle/
+# hot-updater
+.hot-updater/output
+
+# Over-the-air updates (D-083): CLI credentials and build output. Never commit.
+.env.hotupdater
+.hot-updater/

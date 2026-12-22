@@ -1,0 +1,93 @@
+# Over-the-air app updates (D-083).
+#
+# Every push to no-expo that changes the app's JS publishes it to installed
+# preview apps — they pick it up and reload on their next launch, with no new
+# APK. Run it by hand (Actions → OTA update → Run workflow) to publish to the
+# store app's "production" channel instead.
+#
+# Native changes (anything under mobile/android or mobile/ios) cannot travel
+# this way: the job stops and says so. Build a new APK and bump versionName.
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions),
+# copied from Railway — see OTA_UPDATES.md:
+#   OTA_ADMIN_TOKEN, OTA_STORAGE_ENDPOINT, OTA_STORAGE_REGION,
+#   OTA_STORAGE_BUCKET, OTA_STORAGE_ACCESS_KEY_ID, OTA_STORAGE_SECRET_ACCESS_KEY
+name: OTA update
+
+on:
+  push:
+    branches: [no-expo]
+    paths:
+      - 'mobile/**'
+      - '!mobile/**/*.md'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Channel to publish to'
+        required: true
+        default: preview
+        type: choice
+        options: [preview, production]
+      force:
+        description: 'Reload apps as soon as the update downloads'
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stop on native changes
+        if: github.event_name == 'push'
+        working-directory: .
+        run: |
+          before="${{ github.event.before }}"
+          if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ]; then
+            echo "New branch: nothing to compare, continuing."
+            exit 0
+          fi
+          native=$(git diff --name-only "$before" "${{ github.sha }}" -- mobile/android mobile/ios | grep -v '\.md$' || true)
+          if [ -n "$native" ]; then
+            echo "::error::Native files changed — OTA cannot ship these. Build a new APK and bump versionName in mobile/android/app/build.gradle:"
+            echo "$native"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Publish update
+        env:
+          OTA_ADMIN_TOKEN: ${{ secrets.OTA_ADMIN_TOKEN }}
+          OTA_STORAGE_ENDPOINT: ${{ secrets.OTA_STORAGE_ENDPOINT }}
+          OTA_STORAGE_REGION: ${{ secrets.OTA_STORAGE_REGION }}
+          OTA_STORAGE_BUCKET: ${{ secrets.OTA_STORAGE_BUCKET }}
+          OTA_STORAGE_ACCESS_KEY_ID: ${{ secrets.OTA_STORAGE_ACCESS_KEY_ID }}
+          OTA_STORAGE_SECRET_ACCESS_KEY: ${{ secrets.OTA_STORAGE_SECRET_ACCESS_KEY }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+          FORCE: ${{ github.event_name == 'push' || inputs.force }}
+        run: |
+          # An array, never eval: the commit message is untrusted text.
+          message="$(git log -1 --pretty=%s | head -c 200)"
+          args=(-p android -c "$CHANNEL" -m "$message")
+          if [ "$FORCE" = "true" ]; then args+=(-f); fi
+          echo "Publishing to channel: $CHANNEL (force reload: $FORCE)"
+          npx hot-updater deploy "${args[@]}"
