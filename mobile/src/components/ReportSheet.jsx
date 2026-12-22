@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +18,7 @@ import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
+import { KeyboardAware } from './KeyboardAware';
 
 const MAX_DETAILS = 1000;
 
@@ -81,9 +80,8 @@ export function ReportSheet({ visible, target, blockShortId, onClose, onDone }) 
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAvoidingView
+        <KeyboardAware
           style={{ flex: 1, justifyContent: 'flex-end' }}
-          behavior={Platform.OS === 'web' ? undefined : 'padding'}
         >
           <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.bgElevated }]}>
             <ScrollView
@@ -182,7 +180,7 @@ export function ReportSheet({ visible, target, blockShortId, onClose, onDone }) 
               )}
             </ScrollView>
           </SafeAreaView>
-        </KeyboardAvoidingView>
+        </KeyboardAware>
       </View>
     </Modal>
   );

@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
   ScrollView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -18,6 +16,7 @@ import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
+import { KeyboardAware } from './KeyboardAware';
 
 const MAX = 2000;
 const PRESETS = [
@@ -58,9 +57,8 @@ export function CirclePostComposer({ visible, circleShortId, onClose, onPosted }
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAvoidingView
+        <KeyboardAware
           style={{ flex: 1, justifyContent: 'flex-end' }}
-          behavior={Platform.OS === 'web' ? undefined : 'padding'}
         >
           <SafeAreaView
             edges={['bottom']}
@@ -134,7 +132,7 @@ export function CirclePostComposer({ visible, circleShortId, onClose, onPosted }
               />
             </ScrollView>
           </SafeAreaView>
-        </KeyboardAvoidingView>
+        </KeyboardAware>
       </View>
     </Modal>
   );

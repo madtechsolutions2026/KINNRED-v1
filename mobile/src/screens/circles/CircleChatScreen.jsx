@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -22,6 +20,7 @@ import { relativeTime } from '@/lib/format';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
+import { KeyboardAware } from '@/components/KeyboardAware';
 
 const PAGE = 40;
 
@@ -141,10 +140,8 @@ export default function CircleChatScreen() {
           <ActivityIndicator color={colors.textMuted} />
         </View>
       ) : (
-        <KeyboardAvoidingView
+        <KeyboardAware
           style={styles.flex}
-          behavior={Platform.OS === 'web' ? undefined : 'padding'}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
           <FlatList
             style={styles.flex}
@@ -238,7 +235,7 @@ export default function CircleChatScreen() {
               </Pressable>
             </View>
           )}
-        </KeyboardAvoidingView>
+        </KeyboardAware>
       )}
       <ReportSheet
         visible={!!reportTarget}

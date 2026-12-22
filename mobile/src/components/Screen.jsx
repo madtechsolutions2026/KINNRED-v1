@@ -1,7 +1,8 @@
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
+import { KeyboardAware } from './KeyboardAware';
 
 /**
  * Standard screen shell: safe-area background, keyboard avoidance, and a
@@ -21,9 +22,8 @@ export function Screen({
 
   return (
     <SafeAreaView edges={edges} style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <KeyboardAvoidingView
+      <KeyboardAware
         style={styles.flex}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         {scroll ? (
           <ScrollView
@@ -38,7 +38,7 @@ export function Screen({
         ) : (
           body
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }
