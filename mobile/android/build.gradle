@@ -19,4 +19,27 @@ buildscript {
     }
 }
 
+// Keep native (C++) builds inside 8 GB of RAM. Each clang job on React Native's
+// headers needs about 1 GB, and by default every module compiles with one job per
+// CPU thread. Cap it at 2 compile jobs and 1 link job per module.
+// Override with -PkinnredNativeJobs=4 on a bigger machine.
+// (Registered before the React Native root plugin, which evaluates :app early.)
+def nativeJobs = (findProperty("kinnredNativeJobs") ?: "2").toString()
+def capNativeJobs = { sub ->
+    def android = sub.extensions.findByName("android")
+    def cmake = android?.defaultConfig?.externalNativeBuild?.cmake
+    if (cmake != null) {
+        cmake.arguments("-DCMAKE_JOB_POOLS=compile=${nativeJobs};link=1",
+                "-DCMAKE_JOB_POOL_COMPILE=compile",
+                "-DCMAKE_JOB_POOL_LINK=link")
+    }
+}
+subprojects { sub ->
+    if (sub.state.executed) {
+        capNativeJobs(sub)
+    } else {
+        sub.afterEvaluate { capNativeJobs(sub) }
+    }
+}
+
 apply plugin: "com.facebook.react.rootproject"
