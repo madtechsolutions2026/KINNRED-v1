@@ -63,6 +63,8 @@ export class StorageService implements OnApplicationShutdown {
       [MediaKind.AESTHETIC]: mediaClient,
       // Circle post photos (D-087): media bucket, `circles/` prefix.
       [MediaKind.CIRCLE_POST]: mediaClient,
+      // Chat photos (D-091): media bucket, `chats/` prefix.
+      [MediaKind.CHAT_IMAGE]: mediaClient,
       [MediaKind.KYC_DOCUMENT]: new S3Client({
         ...shared,
         credentials: {
@@ -76,6 +78,7 @@ export class StorageService implements OnApplicationShutdown {
       [MediaKind.PROFILE_PHOTO]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.AESTHETIC]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.CIRCLE_POST]: config.STORAGE_MEDIA_BUCKET,
+      [MediaKind.CHAT_IMAGE]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.KYC_DOCUMENT]: config.STORAGE_KYC_BUCKET,
     };
   }

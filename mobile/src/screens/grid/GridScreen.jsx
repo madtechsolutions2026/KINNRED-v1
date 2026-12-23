@@ -21,7 +21,8 @@ import { GridFilterSheet } from '@/components/GridFilterSheet';
 import { PlansPanel } from '@/components/PlansPanel';
 import { BrandGradient } from '@/components/BrandGradient';
 import { useGrid } from '@/lib/useGrid';
-import { usePings } from '@/lib/pings';
+import { getMyLikesCount } from '@/lib/users-api';
+import { useFocusEffect } from '@/lib/router';
 import { useProfile } from '@/lib/profile';
 import { fontFamily } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
@@ -39,7 +40,24 @@ export default function GridScreen() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const g = useGrid();
-  const { badgeCount } = usePings();
+  // D-091: new profile likes, shown on the logo button. Refreshed when the
+  // Grid comes into view and every minute while it stays open.
+  const [likesCount, setLikesCount] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      const load = () =>
+        getMyLikesCount()
+          .then((r) => live && setLikesCount(r.unseen ?? 0))
+          .catch(() => {});
+      load();
+      const t = setInterval(load, 60_000);
+      return () => {
+        live = false;
+        clearInterval(t);
+      };
+    }, []),
+  );
   const { profile } = useProfile();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [plans, setPlans] = useState(false);
@@ -137,8 +155,11 @@ export default function GridScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
       <DiscoveryToolbar
-        onPings={() => router.push('/pings')}
-        pingCount={badgeCount}
+        onLikes={() => {
+          setLikesCount(0);
+          router.push('/grid/likes');
+        }}
+        likesCount={likesCount}
         onSearch={() => {
           setPlans(false);
           setSearchOpen((v) => !v);

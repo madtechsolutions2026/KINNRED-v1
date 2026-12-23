@@ -19,3 +19,10 @@ export const getMyQr = () => authedFetch('/users/me/qr');
 export const getMyViewers = () => authedFetch('/users/me/viewers');
 
 export const getPublicProfile = (publicShortId) => authedFetch(`/users/${publicShortId}`);
+
+// D-091 profile likes.
+export const likeProfile = (publicShortId, like) =>
+  authedFetch(`/users/${publicShortId}/like`, { method: like ? 'POST' : 'DELETE' });
+/** Who liked me, newest first. Opening the list marks them seen. */
+export const getMyLikes = () => authedFetch('/users/me/likes');
+export const getMyLikesCount = () => authedFetch('/users/me/likes/count');

@@ -86,12 +86,13 @@ export class MediaService {
       );
     }
 
-    if (kind === MediaKind.CIRCLE_POST) {
+    if (kind === MediaKind.CIRCLE_POST || kind === MediaKind.CHAT_IMAGE) {
       const loose = await this.prisma.mediaAsset.count({
         where: {
           ownerId,
           kind,
           circlePostImage: null,
+          message: null,
           status: { in: [MediaStatus.PENDING, MediaStatus.READY, MediaStatus.PROCESSING] },
         },
       });
@@ -495,7 +496,9 @@ export class MediaService {
           ? 'aesthetics'
           : kind === MediaKind.CIRCLE_POST
             ? 'circles'
-            : 'photos';
+            : kind === MediaKind.CHAT_IMAGE
+              ? 'chats'
+              : 'photos';
     return `${prefix}/${ownerId}/${assetId}.jpg`;
   }
 

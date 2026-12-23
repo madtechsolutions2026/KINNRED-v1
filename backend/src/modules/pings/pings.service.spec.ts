@@ -28,7 +28,10 @@ describe('PingsService', () => {
       create: jest.Mock;
       findMany: jest.Mock;
       updateMany: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
     };
+    mediaAsset: { findUnique: jest.Mock; delete: jest.Mock };
     $transaction: jest.Mock;
   };
   let blocks: {
@@ -72,6 +75,12 @@ describe('PingsService', () => {
         }),
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      mediaAsset: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        delete: jest.fn().mockResolvedValue({}),
       },
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
     };
@@ -95,6 +104,7 @@ describe('PingsService', () => {
       redis as unknown as never,
       { PING_MAX_PER_DAY: 30 } as unknown as AppConfig,
       { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
+      { presignRead: jest.fn().mockResolvedValue('URL'), delete: jest.fn() } as never,
     );
   });
 
@@ -404,6 +414,70 @@ describe('PingsService', () => {
       toId: BOB,
       state: PingState.ACCEPTED,
     };
+
+    // D-091 — unsend and photos.
+    it('rejects a message with neither text nor a photo', async () => {
+      prisma.ping.findUnique.mockResolvedValue(accepted);
+      await expect(service.sendMessage(ALICE, 'ping-1', '')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(prisma.message.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a photo that is someone else's upload", async () => {
+      prisma.ping.findUnique.mockResolvedValue(accepted);
+      prisma.mediaAsset.findUnique.mockResolvedValue({
+        ownerId: BOB,
+        kind: 'CHAT_IMAGE',
+        status: 'READY',
+        message: null,
+      });
+      await expect(
+        service.sendMessage(ALICE, 'ping-1', '', 'asset-x'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.message.create).not.toHaveBeenCalled();
+    });
+
+    it('lets the sender unsend: wipes it and tells the other person', async () => {
+      prisma.ping.findUnique.mockResolvedValue(accepted);
+      prisma.message.findUnique.mockResolvedValue({
+        id: 'msg-1',
+        pingId: 'ping-1',
+        senderId: ALICE,
+        deletedAt: null,
+        imageAsset: null,
+      });
+
+      const res = await service.unsendMessage(ALICE, 'ping-1', 'msg-1');
+
+      expect(res).toEqual({ messageId: 'msg-1', deleted: true });
+      expect(prisma.message.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ body: '', imageAssetId: null }),
+        }),
+      );
+      expect(emitToUser).toHaveBeenCalledWith(
+        BOB,
+        RealtimeEvent.MESSAGE_DELETED,
+        { pingId: 'ping-1', messageId: 'msg-1' },
+      );
+    });
+
+    it("does not let anyone unsend the other person's message", async () => {
+      prisma.ping.findUnique.mockResolvedValue(accepted);
+      prisma.message.findUnique.mockResolvedValue({
+        id: 'msg-2',
+        pingId: 'ping-1',
+        senderId: BOB,
+        deletedAt: null,
+        imageAsset: null,
+      });
+
+      await expect(service.unsendMessage(ALICE, 'ping-1', 'msg-2')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.message.update).not.toHaveBeenCalled();
+    });
 
     it('sends a message and notifies the other participant', async () => {
       prisma.ping.findUnique.mockResolvedValue(accepted);

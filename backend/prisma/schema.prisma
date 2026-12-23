@@ -85,6 +85,10 @@ model User {
   /// entire user base, which is a safety problem, not just a privacy one.
   publicShortId String @unique @map("public_short_id")
 
+  /// When the user last opened their likes list; likes after this are "new"
+  /// and counted on the logo button (D-091).
+  likesSeenAt DateTime? @map("likes_seen_at")
+
   /// E.164, normalised before persistence. Unique, and never exposed to
   /// another user through any endpoint (CLAUDE.md §1).
   username String? @unique
@@ -150,6 +154,10 @@ model User {
 
   circlePostLikes    CirclePostLike[]
   circlePostComments CirclePostComment[]
+
+  /// Profile likes (D-091): who this user liked, and who liked them.
+  likesGiven    ProfileLike[] @relation("likesGiven")
+  likesReceived ProfileLike[] @relation("likesReceived")
 
   /// Set by a platform admin (D-077). A suspended user cannot sign in or
   /// refresh, is hidden from the Grid, and receives no push. Null = active.
@@ -270,6 +278,9 @@ enum MediaKind {
   /// prefix. Readable by whoever can read the post, never photo-locked: they
   /// are content the circle's admin chose to share, not profile photos.
   CIRCLE_POST
+  /// A photo sent in a 1:1 chat (D-091). Media bucket, `chats/` prefix; read
+  /// only by the two participants.
+  CHAT_IMAGE
   /// "What you like" pictures — travel, food, pets, places (D-085). Never face
   /// photos, so never photo-locked: shown in place of locked or missing photos.
   /// Hidden only across a block, like everything else. Media bucket, own prefix.
@@ -314,6 +325,8 @@ model MediaAsset {
 
   /// Set when this asset is attached to a circle post (kind CIRCLE_POST).
   circlePostImage CirclePostImage?
+  /// Set when this asset is attached to a chat message (kind CHAT_IMAGE).
+  message         Message?
 
   /// Pre-generated blurred derivative, used when the viewer is not permitted
   /// to see the real photo (CLAUDE.md 2.1). Produced once at upload time -
@@ -629,7 +642,17 @@ model Message {
   senderId String @map("sender_id")
   sender   User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
+  /// Empty for a photo-only message, and for an unsent one.
   body String
+
+  /// An attached photo (kind CHAT_IMAGE), readable only by the two people in
+  /// the chat (D-091). Unique: one photo, one message.
+  imageAssetId String?     @unique @map("image_asset_id")
+  imageAsset   MediaAsset? @relation(fields: [imageAssetId], references: [id], onDelete: SetNull)
+
+  /// Set when the sender unsends it: body and photo are wiped, and both
+  /// people see "Message deleted" in its place.
+  deletedAt DateTime? @map("deleted_at")
 
   sentAt DateTime @default(now()) @map("sent_at")
 
@@ -1298,4 +1321,21 @@ model CirclePostComment {
   @@index([postId, createdAt])
   @@index([authorId])
   @@map("circle_post_comments")
+}
+
+/// One user liking another's profile (D-091). A like grants nothing: it
+/// never unlocks photos (CLAUDE.md 2.1 lists the only two ways). Hidden in
+/// both directions while either has blocked the other (2.5).
+model ProfileLike {
+  likerId String @map("liker_id")
+  liker   User   @relation("likesGiven", fields: [likerId], references: [id], onDelete: Cascade)
+
+  likedId String @map("liked_id")
+  liked   User   @relation("likesReceived", fields: [likedId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([likerId, likedId])
+  @@index([likedId, createdAt])
+  @@map("profile_likes")
 }

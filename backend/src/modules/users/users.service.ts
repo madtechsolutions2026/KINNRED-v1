@@ -288,6 +288,12 @@ export class UsersService {
       photos,
       photosBlurred: decision.access === PhotoAccess.BLURRED && photos.length > 0,
       aesthetics,
+      // D-091: whether the viewer has liked this profile (drives the heart).
+      likedByMe:
+        (await this.prisma.profileLike.findUnique({
+          where: { likerId_likedId: { likerId: viewerId, likedId: target.id } },
+          select: { likerId: true },
+        })) !== null,
     };
   }
 

@@ -1,18 +1,23 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
+/** Text, a photo, or both (D-091). The service rejects a message with neither. */
 export class SendMessageDto {
-  /**
-   * Trimmed before validation, so a body of only whitespace fails MinLength
-   * rather than being stored as an apparently-empty message.
-   */
-  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @ApiPropertyOptional({ maxLength: 2000 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(2000)
-  body!: string;
+  body?: string;
+
+  @ApiPropertyOptional({
+    description: 'A READY media asset of kind CHAT_IMAGE uploaded through /media.',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 64)
+  imageId?: string;
 }

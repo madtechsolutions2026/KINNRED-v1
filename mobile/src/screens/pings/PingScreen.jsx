@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   FlatList,
   Pressable,
   StyleSheet,
@@ -18,7 +19,18 @@ import { BackButton } from '@/components/BackButton';
 import { ReportSheet } from '@/components/ReportSheet';
 import { usePings } from '@/lib/pings';
 import { onRealtime } from '@/lib/realtime';
-import { blockUser, getThread, markThreadRead, sendMessage, unblockUser } from '@/lib/pings-api';
+import {
+  blockUser,
+  getThread,
+  markThreadRead,
+  sendChatMessage,
+  sendMessage,
+  unblockUser,
+  unsendMessage,
+} from '@/lib/pings-api';
+import ImageCropPicker from 'react-native-image-crop-picker';
+import { Img as Image } from '@/components/Img';
+import { uploadProfilePhoto, waitForProcessing } from '@/lib/media-api';
 import { ApiError } from '@/lib/api';
 import { relativeTime } from '@/lib/format';
 import { radius, spacing, typeScale } from '@/theme/tokens';
@@ -98,6 +110,8 @@ export default function ThreadScreen() {
               {
                 messageId: m.messageId,
                 body: m.body,
+                image: m.image ?? null,
+                deleted: false,
                 sentByMe: false,
                 sentAt: m.sentAt,
                 read: false,
@@ -114,10 +128,20 @@ export default function ThreadScreen() {
     const offAccepted = onRealtime('ping:accepted', (m) => {
       if (m.pingId === pingId) void loadFirst();
     });
+    // D-091: the other person unsent a message.
+    const offDeleted = onRealtime('message:deleted', (m) => {
+      if (m.pingId !== pingId) return;
+      setMessages((cur) =>
+        cur.map((x) =>
+          x.messageId === m.messageId ? { ...x, deleted: true, body: null, image: null } : x,
+        ),
+      );
+    });
     return () => {
       offNew();
       offRead();
       offAccepted();
+      offDeleted();
     };
   }, [pingId, markChatRead, loadFirst]);
 
@@ -169,6 +193,123 @@ export default function ThreadScreen() {
       setSending(false);
     }
   }, [draft, pingId, sending, reloadPings]);
+
+  // D-091: send a photo (library or camera), uploaded straight to storage.
+  const [sendingPhoto, setSendingPhoto] = useState(false);
+  const sendPhoto = useCallback(
+    async (source) => {
+      if (!pingId || sendingPhoto) return;
+      let image;
+      try {
+        const opts = {
+          mediaType: 'photo',
+          cropping: false,
+          compressImageMaxWidth: 1440,
+          compressImageMaxHeight: 1800,
+          compressImageQuality: 0.85,
+          forceJpg: true,
+        };
+        image =
+          source === 'camera'
+            ? await ImageCropPicker.openCamera(opts)
+            : await ImageCropPicker.openPicker(opts);
+      } catch (e) {
+        if (e?.code !== 'E_PICKER_CANCELLED') {
+          setError(
+            source === 'camera'
+              ? 'Couldn’t open the camera. Allow camera access in Settings.'
+              : 'Couldn’t open your photos. Allow photo access in Settings.',
+          );
+        }
+        return;
+      }
+      const optimistic = {
+        messageId: `tmp-${Date.now()}`,
+        body: '',
+        image: { id: 'local', url: image.path, width: image.width, height: image.height },
+        sending: true,
+        sentByMe: true,
+        sentAt: new Date().toISOString(),
+        read: false,
+      };
+      setMessages((cur) => [optimistic, ...cur]);
+      setSendingPhoto(true);
+      try {
+        const { assetId } = await uploadProfilePhoto(
+          { uri: image.path, mimeType: image.mime || 'image/jpeg', fileSize: image.size },
+          'CHAT_IMAGE',
+        );
+        const asset = await waitForProcessing(assetId, { kind: 'CHAT_IMAGE' });
+        if (asset.status !== 'READY') throw new Error(asset.rejectionReason || 'Photo rejected');
+        const saved = await sendChatMessage(pingId, { imageId: assetId });
+        setMessages((cur) =>
+          cur.map((m) =>
+            m.messageId === optimistic.messageId
+              ? {
+                  ...m,
+                  messageId: saved.messageId,
+                  sentAt: saved.sentAt,
+                  sending: false,
+                  image: saved.image ?? m.image,
+                }
+              : m,
+          ),
+        );
+        void reloadPings();
+      } catch (e) {
+        setMessages((cur) => cur.filter((m) => m.messageId !== optimistic.messageId));
+        setError(e instanceof ApiError ? e.message : 'Photo didn’t send. Try again.');
+      } finally {
+        setSendingPhoto(false);
+      }
+    },
+    [pingId, sendingPhoto, reloadPings],
+  );
+
+  const pickPhoto = useCallback(() => {
+    Alert.alert('Send a photo', undefined, [
+      { text: 'Take photo', onPress: () => void sendPhoto('camera') },
+      { text: 'Choose from gallery', onPress: () => void sendPhoto('library') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [sendPhoto]);
+
+  const onMessageLongPress = useCallback(
+    (m) => {
+      if (m.deleted || m.sending || String(m.messageId).startsWith('tmp-')) return;
+      if (!m.sentByMe) {
+        onReportMessage(m);
+        return;
+      }
+      Alert.alert('Unsend message?', 'It will be removed for both of you.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unsend',
+          style: 'destructive',
+          onPress: async () => {
+            const before = messages;
+            setMessages((cur) =>
+              cur.map((x) =>
+                x.messageId === m.messageId ? { ...x, deleted: true, body: null, image: null } : x,
+              ),
+            );
+            try {
+              await unsendMessage(pingId, m.messageId);
+              void reloadPings();
+            } catch (e) {
+              setMessages(before);
+              setError(e instanceof ApiError ? e.message : 'Couldn’t unsend. Try again.');
+            }
+          },
+        },
+      ]);
+    },
+    // onReportMessage is stable for this screen's purposes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messages, pingId, reloadPings],
+  );
+
+  const [viewer, setViewer] = useState(null);
 
   const onAccept = useCallback(async () => {
     if (!pingId) return;
@@ -367,7 +508,8 @@ export default function ThreadScreen() {
             renderItem={({ item, index }) => (
               <Bubble
                 message={item}
-                onLongPress={() => onReportMessage(item)}
+                onLongPress={() => onMessageLongPress(item)}
+                onOpenImage={setViewer}
                 showReceipt={item.sentByMe && index === messages.findIndex((m) => m.sentByMe)}
               />
             )}
@@ -379,6 +521,19 @@ export default function ThreadScreen() {
               { backgroundColor: colors.bgElevated, borderTopColor: colors.border },
             ]}
           >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send a photo"
+              onPress={pickPhoto}
+              disabled={sendingPhoto}
+              style={[styles.photoBtn, { backgroundColor: colors.brandSoft }]}
+            >
+              {sendingPhoto ? (
+                <ActivityIndicator color={colors.brand} />
+              ) : (
+                <Ionicons name="image-outline" size={21} color={colors.brand} />
+              )}
+            </Pressable>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -418,6 +573,22 @@ export default function ThreadScreen() {
           </View>
         </KeyboardAware>
       )}
+      <Modal
+        visible={!!viewer}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setViewer(null)}
+      >
+        <Pressable style={styles.viewer} onPress={() => setViewer(null)}>
+          {viewer ? (
+            <Image source={{ uri: viewer.url }} style={styles.viewerImg} contentFit="contain" />
+          ) : null}
+          <View style={styles.viewerClose}>
+            <Ionicons name="close" size={26} color="#FFFFFF" />
+          </View>
+        </Pressable>
+      </Modal>
       <ReportSheet
         visible={!!reportTarget}
         target={reportTarget}
@@ -429,31 +600,64 @@ export default function ThreadScreen() {
   );
 }
 
-function Bubble({ message, showReceipt, onLongPress }) {
+function Bubble({ message, showReceipt, onLongPress, onOpenImage }) {
   const { colors } = useTheme();
   const mine = message.sentByMe;
+  if (message.deleted) {
+    return (
+      <View style={[styles.bubbleRow, mine ? styles.bubbleRight : styles.bubbleLeft]}>
+        <View style={[styles.bubble, styles.deletedBubble, { borderColor: colors.border }]}>
+          <Ionicons name="ban-outline" size={14} color={colors.textFaint} />
+          <AppText variant="footnote" color="textFaint" style={styles.italic}>
+            {mine ? 'You unsent a message' : 'Message deleted'}
+          </AppText>
+        </View>
+      </View>
+    );
+  }
+  const img = message.image;
+  const ratio =
+    img?.width && img?.height ? Math.min(1.6, Math.max(0.6, img.width / img.height)) : 0.8;
   return (
     <View style={[styles.bubbleRow, mine ? styles.bubbleRight : styles.bubbleLeft]}>
       <Pressable
-        onLongPress={mine ? undefined : onLongPress}
+        onLongPress={onLongPress}
+        onPress={img && !message.sending ? () => onOpenImage(img) : undefined}
         delayLongPress={350}
-        accessibilityHint={mine ? undefined : 'Long-press to report'}
+        accessibilityHint={mine ? 'Long-press to unsend' : 'Long-press to report'}
       >
-        <View
-          style={[
-            styles.bubble,
-            {
-              backgroundColor: mine ? colors.brand : colors.surface,
-              borderColor: mine ? colors.brand : colors.border,
-              borderBottomRightRadius: mine ? 4 : radius.lg,
-              borderBottomLeftRadius: mine ? radius.lg : 4,
-            },
-          ]}
-        >
-          <AppText style={[typeScale.body, { color: mine ? colors.textOnBrand : colors.text }]}>
-            {message.body}
-          </AppText>
-        </View>
+        {img ? (
+          <View style={[styles.photoWrap, { borderColor: mine ? colors.brand : colors.border }]}>
+            <Image
+              source={{ uri: img.url }}
+              style={[styles.photo, { aspectRatio: ratio, backgroundColor: colors.surfaceHover }]}
+              contentFit="cover"
+              transition={150}
+            />
+            {message.sending ? (
+              <View style={styles.photoSending}>
+                <ActivityIndicator color="#FFFFFF" />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {message.body ? (
+          <View
+            style={[
+              styles.bubble,
+              {
+                backgroundColor: mine ? colors.brand : colors.surface,
+                borderColor: mine ? colors.brand : colors.border,
+                borderBottomRightRadius: mine ? 4 : radius.lg,
+                borderBottomLeftRadius: mine ? radius.lg : 4,
+              },
+            ]}
+          >
+            <AppText style={[typeScale.body, { color: mine ? colors.textOnBrand : colors.text }]}>
+              {message.body}
+            </AppText>
+          </View>
+        ) : null}
       </Pressable>
       <AppText variant="caption" color="textFaint" style={styles.stamp}>
         {relativeTime(message.sentAt)}
@@ -518,6 +722,48 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth * 2,
   },
   stamp: { paddingHorizontal: spacing[2] },
+  deletedBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'transparent',
+    borderStyle: 'dashed',
+  },
+  italic: { fontStyle: 'italic' },
+  photoWrap: {
+    width: 230,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  photo: { width: '100%' },
+  photoSending: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', justifyContent: 'center' },
+  viewerImg: { width: '100%', height: '100%' },
+  viewerClose: {
+    position: 'absolute',
+    top: 48,
+    right: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

@@ -2423,3 +2423,13 @@ Joining through a link makes you a member straight away on every tier, Incognito
 Tapping the link straight into the app needs a `kinnred://` intent filter, a native change held back for the next APK so this ships over the air.
 
 **Also.** The Grid card shows a badge only for verified people (it showed a tick on everyone). The "All distances" chip under the tabs is removed; distance is set in the Filters sheet beside Search.
+
+## D-091 — Chat photos and unsend; profile likes behind the logo; tab bar and splash (2026-12-23)
+
+**Chat.** A 1:1 message can carry one photo (new `MediaKind.CHAT_IMAGE`, media bucket, `chats/` prefix, normal presigned upload + worker validation, read only by the two participants through `getThread` as ≤5-minute URLs). The sender can unsend their own message: text and photo are wiped (photo object deleted), the row stays as a "Message deleted" marker, and the other person's open chat updates live (`message:deleted`). Chat-list previews say "📷 Photo" or "Message deleted" and never carry a photo link. Pushes already never carried message text, so an unsent message cannot linger on a lock screen.
+
+**Profile likes.** `profile_likes` (liker, liked; composite key, so idempotent). Liking pushes "X liked your profile" once (re-checked at send time, so an unlike before delivery cancels it). The Grid's ⚡ button, which only opened Pings, is replaced by the Kinnred mark with a count of likes since the list was last opened (`users.likes_seen_at`); it opens "Likes", where you can open a profile or like back. A like grants nothing — it never unlocks photos (CLAUDE.md 2.1) — and blocked people vanish from the list and the count, and cannot like you (2.5). Liker pictures follow the Grid rule (unlocked photo, else aesthetic).
+
+**Tab bar.** The active tab was drawn as a square on Android because the gradient was not clipped; it is now a clipped gradient pill that slides between tabs with a spring, with a small icon bounce and haptic tick.
+
+**Splash.** A full-screen brand splash (vivid gradient, rippling rings mark, wordmark) covers the app until navigation is ready and sign-in has been checked, then zooms and fades. The native splash underneath is still the old dark placeholder; matching it needs an APK and waits for the next native release.

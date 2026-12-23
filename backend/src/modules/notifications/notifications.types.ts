@@ -54,7 +54,9 @@ export type PushJob =
    * admin audit row (metadata.title / metadata.body), not in the job, so no
    * message content sits in Redis — the same rule as every other kind.
    */
-  | { kind: 'ADMIN_TEST'; recipientId: string; auditId: string };
+  | { kind: 'ADMIN_TEST'; recipientId: string; auditId: string }
+  /** D-091: someone liked the recipient's profile. */
+  | { kind: 'PROFILE_LIKE'; recipientId: string; actorId: string };
 
 export type PushKind = PushJob['kind'];
 

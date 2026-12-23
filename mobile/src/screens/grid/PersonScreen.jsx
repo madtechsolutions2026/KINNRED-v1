@@ -10,7 +10,7 @@ import { BackButton } from '@/components/BackButton';
 import { Chip } from '@/components/Chip';
 import { PingComposeSheet } from '@/components/PingComposeSheet';
 import { ReportSheet } from '@/components/ReportSheet';
-import { getPublicProfile, LOOKING_FOR_LABELS } from '@/lib/users-api';
+import { getPublicProfile, likeProfile, LOOKING_FOR_LABELS } from '@/lib/users-api';
 import { usePings } from '@/lib/pings';
 import { useProfile } from '@/lib/profile';
 import LinearGradient from 'react-native-linear-gradient';
@@ -39,6 +39,18 @@ export default function PublicProfileScreen() {
   // it"). Built from your own profile, following your lock setting, so it
   // needs no extra endpoint and records no profile view.
   const isSelf = !!me && shortId === me.publicShortId;
+
+  // D-091: like / unlike, optimistic with rollback.
+  async function toggleLike() {
+    if (!profile) return;
+    const next = !profile.likedByMe;
+    setProfile((p) => (p ? { ...p, likedByMe: next } : p));
+    try {
+      await likeProfile(profile.publicShortId, next);
+    } catch {
+      setProfile((p) => (p ? { ...p, likedByMe: !next } : p));
+    }
+  }
 
   // What fills the hero (D-085, client spec):
   //   photos unlocked → photos, with aesthetics in a row below
@@ -259,18 +271,41 @@ export default function PublicProfileScreen() {
               </View>
             ) : (
               <View style={styles.cta}>
-                {pingState === 'connected' ? (
-                  <Button label="Open chat" onPress={() => router.replace('/pings')} />
-                ) : pingState === 'pending' ? (
-                  <>
-                    <Button label="Ping sent" variant="secondary" disabled onPress={() => {}} />
-                    <AppText variant="caption" color="textFaint" align="center">
-                      Waiting for {profile.displayName ?? 'them'} to accept.
-                    </AppText>
-                  </>
-                ) : (
-                  <Button label="Ping" onPress={() => setComposeOpen(true)} />
-                )}
+                <View style={styles.ctaRow}>
+                  {/* D-091: like their profile. Never unlocks photos. */}
+                  <Pressable
+                    onPress={toggleLike}
+                    accessibilityRole="button"
+                    accessibilityLabel={profile.likedByMe ? 'Remove your like' : 'Like profile'}
+                    style={({ pressed }) => [
+                      styles.heartBtn,
+                      {
+                        backgroundColor: profile.likedByMe ? colors.heart : colors.brandSoft,
+                        transform: [{ scale: pressed ? 0.92 : 1 }],
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={profile.likedByMe ? 'heart' : 'heart-outline'}
+                      size={24}
+                      color={profile.likedByMe ? '#FFFFFF' : colors.heart}
+                    />
+                  </Pressable>
+                  <View style={styles.ctaMain}>
+                    {pingState === 'connected' ? (
+                      <Button label="Open chat" onPress={() => router.replace('/pings')} />
+                    ) : pingState === 'pending' ? (
+                      <Button label="Ping sent" variant="secondary" disabled onPress={() => {}} />
+                    ) : (
+                      <Button label="Ping" onPress={() => setComposeOpen(true)} />
+                    )}
+                  </View>
+                </View>
+                {pingState === 'pending' ? (
+                  <AppText variant="caption" color="textFaint" align="center">
+                    Waiting for {profile.displayName ?? 'them'} to accept.
+                  </AppText>
+                ) : null}
                 <Button
                   label="Report or block"
                   variant="ghost"
@@ -408,4 +443,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   cta: { marginTop: spacing[9], gap: spacing[3] },
+  ctaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  ctaMain: { flex: 1 },
+  heartBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

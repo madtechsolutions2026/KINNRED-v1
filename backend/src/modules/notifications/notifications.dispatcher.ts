@@ -209,6 +209,26 @@ export class NotificationsDispatcher {
         };
       }
 
+      case 'PROFILE_LIKE': {
+        // Re-checked at send time: an unlike before the push goes out
+        // cancels it, so nobody is told about a like that no longer exists.
+        const still = await this.prisma.profileLike.findUnique({
+          where: {
+            likerId_likedId: { likerId: job.actorId, likedId: job.recipientId },
+          },
+          select: { likerId: true },
+        });
+        if (!still) return null;
+        const name = await this.nameOf(job.actorId);
+        return {
+          recipientIds: [job.recipientId],
+          actorId: job.actorId,
+          title: 'New like ❤️',
+          body: `${name} liked your profile`,
+          data: { type: job.kind },
+        };
+      }
+
       case 'VERIFICATION_DECIDED':
         return {
           recipientIds: [job.recipientId],

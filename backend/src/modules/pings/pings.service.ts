@@ -19,7 +19,8 @@ import {
 import type { Realtime } from '../../common/realtime/realtime.interface';
 import { REDIS_CLIENT } from '../../redis/redis.module';
 import { APP_CONFIG } from '../../config/config.module';
-import { PingState } from '../../generated/prisma/enums';
+import { MediaKind, MediaStatus, PingState } from '../../generated/prisma/enums';
+import { StorageService } from '../media/storage/storage.service';
 import type { AppConfig } from '../../config/env.schema';
 
 /** Shape returned for the other participant in any ping payload. */
@@ -39,6 +40,7 @@ export class PingsService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly notifications: NotificationsService,
+    private readonly storage: StorageService,
   ) {}
 
   /**
@@ -473,7 +475,14 @@ export class PingsService {
         messages: {
           orderBy: { sentAt: 'desc' },
           take: 1,
-          select: { body: true, senderId: true, sentAt: true, readAt: true },
+          select: {
+            body: true,
+            senderId: true,
+            sentAt: true,
+            readAt: true,
+            deletedAt: true,
+            imageAssetId: true,
+          },
         },
       },
     });
@@ -498,7 +507,12 @@ export class PingsService {
             },
             lastMessage: last
               ? {
-                  body: last.body,
+                  // Previews never carry a photo link, only that there is one.
+                  body: last.deletedAt
+                    ? 'Message deleted'
+                    : last.body || (last.imageAssetId ? '📷 Photo' : ''),
+                  deleted: last.deletedAt !== null,
+                  hasImage: !last.deletedAt && last.imageAssetId !== null,
                   sentByMe: last.senderId === userId,
                   sentAt: last.sentAt,
                   read: last.readAt !== null,
@@ -533,8 +547,17 @@ export class PingsService {
    * A ping id is not a capability — it is guessable in principle and shared
    * between two people in practice.
    */
-  async sendMessage(userId: string, pingId: string, body: string) {
+  async sendMessage(
+    userId: string,
+    pingId: string,
+    body: string,
+    imageId?: string,
+  ) {
     const ping = await this.loadParticipating(userId, pingId);
+    if (!body && !imageId) {
+      throw new BadRequestException('Write a message or add a photo.');
+    }
+    if (imageId) await this.assertChatImage(userId, imageId);
 
     // Blocks were already enforced by loadParticipating, for this path and for
     // both read paths alike — do not re-check here. A second check would be
@@ -548,7 +571,12 @@ export class PingsService {
     // not written.
     const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
-        data: { pingId: ping.id, senderId: userId, body },
+        data: {
+          pingId: ping.id,
+          senderId: userId,
+          body,
+          imageAssetId: imageId ?? null,
+        },
         select: { id: true, body: true, sentAt: true },
       });
 
@@ -560,11 +588,14 @@ export class PingsService {
       return created;
     });
 
+    const image = imageId ? await this.chatImage(imageId) : null;
+
     this.realtime.emitToUser(otherId, RealtimeEvent.MESSAGE_NEW, {
       pingId: ping.id,
       messageId: message.id,
       from: await this.counterpartOf(userId),
       body: message.body,
+      image,
       sentAt: message.sentAt,
     });
 
@@ -579,8 +610,92 @@ export class PingsService {
       messageId: message.id,
       pingId: ping.id,
       body: message.body,
+      image,
+      deleted: false,
       sentAt: message.sentAt,
       sentByMe: true,
+    };
+  }
+
+  /**
+   * Unsend (D-091): only the sender, only their own message. The text and
+   * photo are wiped (the photo object deleted from storage), the row stays as
+   * a "Message deleted" marker so the thread keeps its shape, and the other
+   * person's open chat is told at once. A push already delivered cannot be
+   * recalled, which is why pushes never carry message text.
+   */
+  async unsendMessage(userId: string, pingId: string, messageId: string) {
+    const ping = await this.loadParticipating(userId, pingId);
+    const msg = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      select: {
+        id: true,
+        pingId: true,
+        senderId: true,
+        deletedAt: true,
+        imageAsset: { select: { id: true, storageKey: true } },
+      },
+    });
+    if (!msg || msg.pingId !== ping.id) {
+      throw new NotFoundException('Message not found');
+    }
+    if (msg.senderId !== userId) {
+      throw new ForbiddenException('You can only unsend your own messages.');
+    }
+    if (!msg.deletedAt) {
+      await this.prisma.message.update({
+        where: { id: msg.id },
+        data: { deletedAt: new Date(), body: '', imageAssetId: null },
+      });
+      if (msg.imageAsset) {
+        await this.storage
+          .delete(MediaKind.CHAT_IMAGE, msg.imageAsset.storageKey)
+          .catch(() => undefined);
+        await this.prisma.mediaAsset
+          .delete({ where: { id: msg.imageAsset.id } })
+          .catch(() => undefined);
+      }
+      const otherId = ping.fromId === userId ? ping.toId : ping.fromId;
+      this.realtime.emitToUser(otherId, RealtimeEvent.MESSAGE_DELETED, {
+        pingId: ping.id,
+        messageId: msg.id,
+      });
+    }
+    return { messageId: msg.id, deleted: true };
+  }
+
+  /** A chat photo must be the sender's own READY, unattached CHAT_IMAGE. */
+  private async assertChatImage(userId: string, imageId: string) {
+    const a = await this.prisma.mediaAsset.findUnique({
+      where: { id: imageId },
+      select: {
+        ownerId: true,
+        kind: true,
+        status: true,
+        message: { select: { id: true } },
+      },
+    });
+    if (!a || a.ownerId !== userId) throw new NotFoundException('Photo not found');
+    if (a.kind !== MediaKind.CHAT_IMAGE) {
+      throw new BadRequestException('Photos must be uploaded as CHAT_IMAGE');
+    }
+    if (a.status !== MediaStatus.READY) {
+      throw new BadRequestException('The photo is still processing. Try again in a moment.');
+    }
+    if (a.message) throw new BadRequestException('That photo was already sent');
+  }
+
+  private async chatImage(assetId: string) {
+    const a = await this.prisma.mediaAsset.findUnique({
+      where: { id: assetId },
+      select: { id: true, storageKey: true, width: true, height: true },
+    });
+    if (!a) return null;
+    return {
+      id: a.id,
+      url: await this.storage.presignRead(MediaKind.CHAT_IMAGE, a.storageKey),
+      width: a.width,
+      height: a.height,
     };
   }
 
@@ -612,17 +727,38 @@ export class PingsService {
         senderId: true,
         sentAt: true,
         readAt: true,
+        deletedAt: true,
+        imageAsset: {
+          select: { id: true, storageKey: true, width: true, height: true },
+        },
       },
     });
 
     const hasMore = messages.length > take;
     const page = hasMore ? messages.slice(0, take) : messages;
+    const urls = await Promise.all(
+      page.map((m) =>
+        m.imageAsset && !m.deletedAt
+          ? this.storage.presignRead(MediaKind.CHAT_IMAGE, m.imageAsset.storageKey)
+          : Promise.resolve(null),
+      ),
+    );
 
     return {
       pingId: ping.id,
-      messages: page.map((m) => ({
+      messages: page.map((m, i) => ({
         messageId: m.id,
-        body: m.body,
+        body: m.deletedAt ? null : m.body,
+        image:
+          m.imageAsset && urls[i]
+            ? {
+                id: m.imageAsset.id,
+                url: urls[i],
+                width: m.imageAsset.width,
+                height: m.imageAsset.height,
+              }
+            : null,
+        deleted: m.deletedAt !== null,
         sentByMe: m.senderId === userId,
         sentAt: m.sentAt,
         read: m.readAt !== null,

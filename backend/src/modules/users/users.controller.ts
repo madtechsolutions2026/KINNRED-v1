@@ -4,11 +4,15 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpStatus,
   Param,
   Patch,
+  Post,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
+import { LikesService } from './likes.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
@@ -25,7 +29,10 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly likes: LikesService,
+  ) {}
 
   @Get('me')
   @ApiOperation({ summary: 'Your own Myspace' })
@@ -87,6 +94,42 @@ export class UsersController {
   })
   viewers(@CurrentUser('userId') userId: string) {
     return this.users.getMyViewers(userId);
+  }
+
+  // --- D-091: profile likes ----------------------------------------------
+
+  @Get('me/likes')
+  @ApiOperation({ summary: 'Who liked my profile, newest first (marks them seen)' })
+  myLikes(@CurrentUser('userId') userId: string) {
+    return this.likes.list(userId);
+  }
+
+  @Get('me/likes/count')
+  @ApiOperation({ summary: 'How many likes are new since the list was last opened' })
+  myLikesCount(@CurrentUser('userId') userId: string) {
+    return this.likes.unseenCount(userId);
+  }
+
+  @Post(':publicShortId/like')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: "Like someone's profile (idempotent; never unlocks photos)" })
+  like(
+    @CurrentUser('userId') userId: string,
+    @Param('publicShortId') publicShortId: string,
+  ) {
+    return this.likes.like(userId, publicShortId);
+  }
+
+  @Delete(':publicShortId/like')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Remove your like' })
+  unlike(
+    @CurrentUser('userId') userId: string,
+    @Param('publicShortId') publicShortId: string,
+  ) {
+    return this.likes.unlike(userId, publicShortId);
   }
 
   /**

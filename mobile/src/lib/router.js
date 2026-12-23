@@ -35,6 +35,7 @@ const ROUTES = [
   ['/verify', ['Auth', 'verify']],
   ['/register', ['Auth', 'register']],
   ['/grid', ['Main', 'grid', 'grid/index']],
+  ['/grid/likes', ['Main', 'grid', 'grid/likes']],
   ['/grid/:shortId', ['Main', 'grid', 'grid/[shortId]']],
   ['/pings', ['Main', 'pings', 'pings/index']],
   ['/pings/:pingId', ['Main', 'pings', 'pings/[pingId]']],

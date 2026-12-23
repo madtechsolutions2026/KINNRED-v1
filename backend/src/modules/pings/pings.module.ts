@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PingsController, BlocksController } from './pings.controller';
 import { PingsService } from './pings.service';
 import { AuthModule } from '../auth/auth.module';
+import { MediaModule } from '../media/media.module';
 import { BlocksModule } from '../../common/blocks/blocks.module';
 
 /**
@@ -20,7 +21,7 @@ import { BlocksModule } from '../../common/blocks/blocks.module';
  * surface even though the rule itself lives in `common/blocks`.
  */
 @Module({
-  imports: [AuthModule, BlocksModule],
+  imports: [AuthModule, BlocksModule, MediaModule],
   controllers: [PingsController, BlocksController],
   providers: [PingsService],
   exports: [PingsService],

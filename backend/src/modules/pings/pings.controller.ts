@@ -134,7 +134,22 @@ export class PingsController {
     @Param('pingId') pingId: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.pings.sendMessage(userId, pingId, dto.body);
+    return this.pings.sendMessage(userId, pingId, dto.body ?? '', dto.imageId);
+  }
+
+  @Delete(':pingId/messages/:messageId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Unsend your own message',
+    description:
+      'Wipes its text and photo for both people; they see "Message deleted" in its place (D-091).',
+  })
+  unsend(
+    @CurrentUser('userId') userId: string,
+    @Param('pingId') pingId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.pings.unsendMessage(userId, pingId, messageId);
   }
 
   @Post(':pingId/read')

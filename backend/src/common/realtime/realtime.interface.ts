@@ -33,6 +33,8 @@ export const RealtimeEvent = {
   MESSAGE_NEW: 'message:new',
   /** The other participant read up to a point. Sent to the sender. */
   MESSAGE_READ: 'message:read',
+  /** The sender unsent a message (D-091): { pingId, messageId }. */
+  MESSAGE_DELETED: 'message:deleted',
 
   // --- Circles II (S9) ---------------------------------------------------
   /** A circle post went live. Fanned out to every ACTIVE member. */

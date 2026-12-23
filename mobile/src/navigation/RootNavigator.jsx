@@ -24,6 +24,7 @@ import PhoneScreen from '@/screens/auth/PhoneScreen';
 import VerifyScreen from '@/screens/auth/VerifyScreen';
 import RegisterScreen from '@/screens/auth/RegisterScreen';
 import { SetupGate } from '@/screens/onboarding/SetupGate';
+import LikesScreen from '@/screens/grid/LikesScreen';
 import GridScreen from '@/screens/grid/GridScreen';
 import PersonScreen from '@/screens/grid/PersonScreen';
 import PingsScreen from '@/screens/pings/PingsScreen';
@@ -100,6 +101,7 @@ function GridNavigator() {
     <GridStack.Navigator screenOptions={screenOptions}>
       <GridStack.Screen name="grid/index" component={GridScreen} />
       <GridStack.Screen name="grid/[shortId]" component={PersonScreen} />
+      <GridStack.Screen name="grid/likes" component={LikesScreen} />
     </GridStack.Navigator>
   );
 }

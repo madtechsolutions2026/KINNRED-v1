@@ -36,6 +36,14 @@ export function getThread(pingId, opts = {}) {
   return authedFetch(`/pings/${pingId}/messages${q ? `?${q}` : ''}`);
 }
 
+/** D-091: { body } and/or { imageId }. */
+export const sendChatMessage = (pingId, input) =>
+  authedFetch(`/pings/${pingId}/messages`, { method: 'POST', body: input });
+
+/** D-091: the sender unsends their own message, for both people. */
+export const unsendMessage = (pingId, messageId) =>
+  authedFetch(`/pings/${pingId}/messages/${messageId}`, { method: 'DELETE' });
+
 export const sendMessage = (pingId, body) =>
   authedFetch(`/pings/${pingId}/messages`, { method: 'POST', body: { body } });
 
