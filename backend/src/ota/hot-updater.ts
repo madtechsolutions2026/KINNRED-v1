@@ -3,7 +3,7 @@ import { kyselyAdapter } from '@hot-updater/server/adapters/kysely';
 import { s3Storage } from '@hot-updater/aws';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import type { NextFunction, Request, Response, Express } from 'express';
+import { json, type NextFunction, type Request, type Response, type Express } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 
 /**
@@ -91,7 +91,13 @@ function adminAuth(token: string) {
  */
 export function mountOta(express: Express): boolean {
   if (!hotUpdater || !env.OTA_ADMIN_TOKEN) return false;
-  express.use('/hot-updater/admin', adminAuth(env.OTA_ADMIN_TOKEN), toNodeHandler(hotUpdater.handlers.admin));
-  express.use('/hot-updater', toNodeHandler(hotUpdater.handlers.client));
+  // These routes sit in front of Nest, so Nest's body parser has not run for
+  // them, and toNodeHandler only forwards an already-parsed `req.body`.
+  // Without this parser a publish arrives with an empty body ("Unexpected end
+  // of JSON input"). Reads (GET) were unaffected, which is why testing them
+  // alone did not show it.
+  const parseJson = json({ limit: '1mb' });
+  express.use('/hot-updater/admin', adminAuth(env.OTA_ADMIN_TOKEN), parseJson, toNodeHandler(hotUpdater.handlers.admin));
+  express.use('/hot-updater', parseJson, toNodeHandler(hotUpdater.handlers.client));
   return true;
 }
