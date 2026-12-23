@@ -108,6 +108,15 @@ export const deletePost = (shortId, postId) =>
     method: 'DELETE',
   });
 
+/** D-090 invite links. The code is 8 letters/digits, shown as ABCD-EFGH. */
+export const getInviteLink = (shortId) => authedFetch(`/circles/${shortId}/invite-link`);
+export const resetInviteLink = (shortId) =>
+  authedFetch(`/circles/${shortId}/invite-link/reset`, { method: 'POST' });
+export const previewInvite = (code) =>
+  authedFetch(`/circles/invite-links/${encodeURIComponent(code)}`);
+export const joinByInvite = (code) =>
+  authedFetch(`/circles/invite-links/${encodeURIComponent(code)}/join`, { method: 'POST' });
+
 /** One post with photos, likes and comment count (D-087). */
 export const getPost = (shortId, postId) => authedFetch(`/circles/${shortId}/posts/${postId}`);
 

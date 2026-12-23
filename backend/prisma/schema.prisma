@@ -872,6 +872,10 @@ model Circle {
 
   publicShortId String @unique @map("public_short_id")
 
+  /// Secret code behind the circle's shareable invite link (D-090). Null
+  /// until an admin first asks for the link; reset replaces it.
+  inviteCode String? @unique @map("invite_code")
+
   name        String
   description String?
 

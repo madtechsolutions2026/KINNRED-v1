@@ -30,6 +30,7 @@ import PingsScreen from '@/screens/pings/PingsScreen';
 import PingScreen from '@/screens/pings/PingScreen';
 import CirclesScreen from '@/screens/circles/CirclesScreen';
 import CreateCircleScreen from '@/screens/circles/CreateCircleScreen';
+import JoinCodeScreen from '@/screens/circles/JoinCodeScreen';
 import CircleScreen from '@/screens/circles/CircleScreen';
 import CircleChatScreen from '@/screens/circles/CircleChatScreen';
 import CircleMembersScreen from '@/screens/circles/CircleMembersScreen';
@@ -135,6 +136,7 @@ function CirclesNavigator() {
     <CirclesStack.Navigator screenOptions={screenOptions}>
       <CirclesStack.Screen name="circles/index" component={CirclesScreen} />
       <CirclesStack.Screen name="circles/create" component={CreateCircleScreen} options={fromBottom} />
+      <CirclesStack.Screen name="circles/join" component={JoinCodeScreen} options={fromBottom} />
       <CirclesStack.Screen
         name="circles/[shortId]"
         component={CircleNavigator}

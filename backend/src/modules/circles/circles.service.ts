@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -616,6 +617,135 @@ export class CirclesService {
     });
 
     this.logger.log(`${userId} accepted invite to circle ${circle.id}`);
+    return { publicShortId: circle.publicShortId, membershipStatus: 'ACTIVE' };
+  }
+
+  // -------------------------------------------------------------------------
+  // D-090 — shareable invite links (code-based)
+  // -------------------------------------------------------------------------
+
+  /** 32 letters/digits without look-alikes (no 0/O, 1/I). 256 % 32 = 0: no bias. */
+  private static readonly CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  private newInviteCode(): string {
+    const bytes = randomBytes(8);
+    let out = '';
+    for (const b of bytes) out += CirclesService.CODE_ALPHABET[b % 32];
+    return out;
+  }
+
+  private async setInviteCode(circleId: string): Promise<string> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = this.newInviteCode();
+      try {
+        await this.prisma.circle.update({
+          where: { id: circleId },
+          data: { inviteCode: code },
+        });
+        return code;
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'P2002') throw e; // retry on clash
+      }
+    }
+    throw new BadRequestException('Could not create an invite link. Try again.');
+  }
+
+  /** Admins only. Creates the circle's link the first time it is asked for. */
+  async getInviteLink(userId: string, shortId: string) {
+    const { circle } = await this.loadForViewer(userId, shortId);
+    await this.assertAdmin(circle.id, userId);
+    const row = await this.prisma.circle.findUniqueOrThrow({
+      where: { id: circle.id },
+      select: { inviteCode: true },
+    });
+    return { code: row.inviteCode ?? (await this.setInviteCode(circle.id)) };
+  }
+
+  /** Admins only. The old link stops working at once. */
+  async resetInviteLink(userId: string, shortId: string) {
+    const { circle } = await this.loadForViewer(userId, shortId);
+    await this.assertAdmin(circle.id, userId);
+    const code = await this.setInviteCode(circle.id);
+    this.logger.log(`invite link reset for circle ${circle.id} by ${userId}`);
+    return { code };
+  }
+
+  /**
+   * The circle behind a link. The code is the capability: it works for every
+   * tier, Incognito included. A wrong code and a circle whose admins are
+   * blocked with the viewer look the same ("not found").
+   */
+  private async loadByInviteCode(userId: string, rawCode: string) {
+    const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 8) throw new NotFoundException('Invite link not found');
+    const circle = await this.prisma.circle.findUnique({
+      where: { inviteCode: code },
+      select: {
+        id: true,
+        publicShortId: true,
+        name: true,
+        description: true,
+        tier: true,
+        category: true,
+      },
+    });
+    if (!circle) throw new NotFoundException('Invite link not found');
+    const admins = await this.prisma.circleMembership.findMany({
+      where: {
+        circleId: circle.id,
+        role: CircleMemberRole.ADMIN,
+        status: CircleMembershipStatus.ACTIVE,
+      },
+      select: { userId: true },
+    });
+    const blocked = await this.blocks.blockedIdsAmong(
+      userId,
+      admins.map((a) => a.userId),
+    );
+    if (admins.some((a) => blocked.has(a.userId))) {
+      throw new NotFoundException('Invite link not found');
+    }
+    const membership = await this.prisma.circleMembership.findUnique({
+      where: { circleId_userId: { circleId: circle.id, userId } },
+      select: { status: true },
+    });
+    return { circle, membership };
+  }
+
+  /** What the invitee sees before joining. */
+  async previewInvite(userId: string, code: string) {
+    const { circle, membership } = await this.loadByInviteCode(userId, code);
+    return {
+      publicShortId: circle.publicShortId,
+      name: circle.name,
+      description: circle.description,
+      tier: circle.tier,
+      category: circle.category,
+      memberCount: await this.countActive(circle.id),
+      membershipStatus: membership?.status ?? null,
+    };
+  }
+
+  /**
+   * Joining through a link is the admin's invitation, so it makes you a
+   * member straight away, on every tier (like a group invite link). Admins
+   * cancel a shared link by resetting it.
+   */
+  async joinByInvite(userId: string, code: string) {
+    const { circle, membership } = await this.loadByInviteCode(userId, code);
+    if (membership?.status !== CircleMembershipStatus.ACTIVE) {
+      await this.prisma.circleMembership.upsert({
+        where: { circleId_userId: { circleId: circle.id, userId } },
+        create: {
+          circleId: circle.id,
+          userId,
+          role: CircleMemberRole.MEMBER,
+          status: CircleMembershipStatus.ACTIVE,
+        },
+        update: { status: CircleMembershipStatus.ACTIVE },
+      });
+      this.logger.log(`${userId} joined circle ${circle.id} via invite link`);
+    }
     return { publicShortId: circle.publicShortId, membershipStatus: 'ACTIVE' };
   }
 

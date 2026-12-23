@@ -87,6 +87,8 @@ async function bootstrap(): Promise<void> {
     exclude: [
       { path: 'health', method: RequestMethod.GET },
       { path: 'health/detail', method: RequestMethod.GET },
+      // Shared circle invite links open this page (D-090).
+      { path: 'c/:code', method: RequestMethod.GET },
     ],
   });
   app.enableVersioning({

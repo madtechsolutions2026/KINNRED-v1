@@ -104,7 +104,25 @@ export default function CirclesIndex() {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
       <View style={styles.header}>
-        <AppText variant="title">Circles</AppText>
+        <AppText variant="title" style={styles.headerTitle}>
+          Circles
+        </AppText>
+        <Pressable
+          onPress={() => router.push('/circles/join')}
+          hitSlop={8}
+          accessibilityLabel="Join a circle with an invite code"
+          style={({ pressed }) => [
+            styles.newBtn,
+            {
+              backgroundColor: pressed ? colors.surfaceHover : colors.brandSoft,
+            },
+          ]}
+        >
+          <Ionicons name="key-outline" size={16} color={colors.brand} />
+          <AppText variant="subhead" color="brand">
+            Join with code
+          </AppText>
+        </Pressable>
         <Pressable
           onPress={() => router.push('/circles/create')}
           hitSlop={8}
@@ -333,11 +351,12 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing[2],
     paddingHorizontal: spacing[6],
     paddingTop: spacing[4],
     paddingBottom: spacing[4],
   },
+  headerTitle: { flex: 1 },
   newBtn: {
     flexDirection: 'row',
     alignItems: 'center',

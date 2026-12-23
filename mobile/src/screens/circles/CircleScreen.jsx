@@ -5,9 +5,11 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  Share,
   StyleSheet,
   View,
 } from 'react-native';
+import { API_ORIGIN } from '@/lib/api';
 import { useFocusEffect, useLocalSearchParams, useRouter } from '@/lib/router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
@@ -25,6 +27,8 @@ import {
   getCircle,
   getPosts,
   getPost,
+  getInviteLink,
+  resetInviteLink,
   likePost,
   deletePost,
   joinCircle,
@@ -246,6 +250,51 @@ export default function CircleDetailScreen() {
     }, [shortId]),
   );
 
+  // D-090: share the circle's invite link (admins). Anyone with it can join,
+  // on every tier; "Reset link" makes the old one stop working.
+  const shareInvite = useCallback(
+    async (code) => {
+      const pretty = `${code.slice(0, 4)}-${code.slice(4)}`;
+      await Share.share({
+        message:
+          `Join "${circle?.name ?? 'my circle'}" on Kinnred 👋\n` +
+          `${API_ORIGIN}/c/${code}\n\n` +
+          `Or open Kinnred → Circles → Join with code: ${pretty}`,
+      });
+    },
+    [circle?.name],
+  );
+
+  const openInvite = useCallback(() => {
+    Alert.alert(
+      'Invite people',
+      'Anyone with the link joins this circle straight away. Reset it any time to stop the old link working.',
+      [
+        {
+          text: 'Share invite link',
+          onPress: () =>
+            void act(async () => {
+              const { code } = await getInviteLink(shortId);
+              await shareInvite(code);
+            }),
+        },
+        {
+          text: 'Reset link',
+          style: 'destructive',
+          onPress: () =>
+            void act(async () => {
+              const { code } = await resetInviteLink(shortId);
+              Alert.alert('New link ready', 'The old link no longer works.', [
+                { text: 'Share new link', onPress: () => void shareInvite(code) },
+                { text: 'Done' },
+              ]);
+            }),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  }, [act, shareInvite, shortId]);
+
   if (loading && !circle) {
     return (
       <SafeAreaView style={[styles.center, { backgroundColor: colors.bg }]}>
@@ -343,6 +392,9 @@ export default function CircleDetailScreen() {
                 label="Post"
                 onPress={() => setComposerOpen(true)}
               />
+            ) : null}
+            {circle.viewer.isAdmin ? (
+              <MemberAction icon="link-outline" label="Invite" onPress={openInvite} />
             ) : null}
           </View>
         )}

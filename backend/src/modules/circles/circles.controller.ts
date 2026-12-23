@@ -37,6 +37,50 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 export class CirclesController {
   constructor(private readonly circles: CirclesService) {}
 
+  // --- D-090: invite links (declared first so 'invite-links' is never read
+  // as a circle short id) ---------------------------------------------------
+
+  @Get('invite-links/:code')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Preview the circle behind an invite link' })
+  previewInvite(
+    @CurrentUser('userId') userId: string,
+    @Param('code') code: string,
+  ) {
+    return this.circles.previewInvite(userId, code);
+  }
+
+  @Post('invite-links/:code/join')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Join a circle through its invite link (any tier)' })
+  joinByInvite(
+    @CurrentUser('userId') userId: string,
+    @Param('code') code: string,
+  ) {
+    return this.circles.joinByInvite(userId, code);
+  }
+
+  @Get(':shortId/invite-link')
+  @ApiOperation({ summary: "The circle's invite link code (admins)" })
+  getInviteLink(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+  ) {
+    return this.circles.getInviteLink(userId, shortId);
+  }
+
+  @Post(':shortId/invite-link/reset')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Replace the invite link; the old one stops working (admins)' })
+  resetInviteLink(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+  ) {
+    return this.circles.resetInviteLink(userId, shortId);
+  }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({

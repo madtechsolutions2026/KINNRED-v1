@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CirclesController } from './circles.controller';
+import { InvitePageController } from './invite-page.controller';
 import { CirclesService } from './circles.service';
 import { BlocksModule } from '../../common/blocks/blocks.module';
 import { MediaModule } from '../media/media.module';
@@ -16,7 +17,7 @@ import { MediaModule } from '../media/media.module';
  */
 @Module({
   imports: [BlocksModule, MediaModule],
-  controllers: [CirclesController],
+  controllers: [CirclesController, InvitePageController],
   providers: [CirclesService],
   exports: [CirclesService],
 })

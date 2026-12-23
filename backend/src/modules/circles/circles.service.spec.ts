@@ -1125,4 +1125,80 @@ describe('CirclesService', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
+
+  // D-090 — invite links.
+  describe('invite links', () => {
+    type P = {
+      circle: { findUnique: jest.Mock };
+      circleMembership: { findMany: jest.Mock; findUnique: jest.Mock; upsert: jest.Mock };
+    };
+    const incognito = {
+      id: 'c-inc',
+      publicShortId: 'INCOG0001',
+      name: 'Secret supper club',
+      description: null,
+      tier: CircleTier.INCOGNITO,
+      category: 'FOOD',
+    };
+
+    it('rejects a malformed code without looking anything up', async () => {
+      const { service, prisma } = build({ circle: circleRow() });
+      await expect(service.previewInvite('user-mira', 'abc')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect((prisma as unknown as P).circle.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('lets someone join an Incognito circle through a valid link', async () => {
+      const { service, prisma } = build({ circle: circleRow() });
+      const p = prisma as unknown as P;
+      p.circle.findUnique.mockResolvedValueOnce(incognito);
+      p.circleMembership.findMany.mockResolvedValueOnce([{ userId: ADMIN }]);
+      p.circleMembership.findUnique.mockResolvedValueOnce(null);
+
+      const res = await service.joinByInvite('user-mira', 'abcd-efgh');
+
+      expect(res).toEqual({ publicShortId: 'INCOG0001', membershipStatus: 'ACTIVE' });
+      expect(p.circle.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { inviteCode: 'ABCDEFGH' } }),
+      );
+      expect(p.circleMembership.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({ status: CircleMembershipStatus.ACTIVE }),
+        }),
+      );
+    });
+
+    it('treats a link as not found for someone blocked with the circle admin', async () => {
+      const { service, prisma } = build({ circle: circleRow(), blockedWith: [ADMIN] });
+      const p = prisma as unknown as P;
+      p.circle.findUnique.mockResolvedValueOnce(incognito);
+      p.circleMembership.findMany.mockResolvedValueOnce([{ userId: ADMIN }]);
+
+      await expect(service.joinByInvite('user-mira', 'ABCDEFGH')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(p.circleMembership.upsert).not.toHaveBeenCalled();
+    });
+
+    it('does not give the link to a member who is not an admin', async () => {
+      const { service, prisma } = build({
+        circle: circleRow({
+          memberships: [
+            { id: 'm', role: CircleMemberRole.MEMBER, status: CircleMembershipStatus.ACTIVE },
+          ],
+        }),
+      });
+      (prisma as unknown as P).circleMembership.findUnique.mockResolvedValue({
+        role: CircleMemberRole.MEMBER,
+        status: CircleMembershipStatus.ACTIVE,
+      });
+      await expect(service.getInviteLink('user-mira', 'CIRCLE0001')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(service.resetInviteLink('user-mira', 'CIRCLE0001')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+  });
 });

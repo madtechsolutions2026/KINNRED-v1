@@ -40,6 +40,7 @@ const ROUTES = [
   ['/pings/:pingId', ['Main', 'pings', 'pings/[pingId]']],
   ['/circles', ['Main', 'circles', 'circles/index']],
   ['/circles/create', ['Main', 'circles', 'circles/create']],
+  ['/circles/join', ['Main', 'circles', 'circles/join']],
   ['/circles/:shortId', ['Main', 'circles', 'circles/[shortId]', 'index']],
   ['/circles/:shortId/chat', ['Main', 'circles', 'circles/[shortId]', 'chat']],
   ['/circles/:shortId/members', ['Main', 'circles', 'circles/[shortId]', 'members']],

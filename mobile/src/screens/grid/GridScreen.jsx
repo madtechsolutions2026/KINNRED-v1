@@ -23,7 +23,6 @@ import { BrandGradient } from '@/components/BrandGradient';
 import { useGrid } from '@/lib/useGrid';
 import { usePings } from '@/lib/pings';
 import { useProfile } from '@/lib/profile';
-import { RADIUS_LABELS } from '@/lib/grid-api';
 import { fontFamily } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 const QUICK_FILTERS = [
@@ -209,18 +208,6 @@ export default function GridScreen() {
         </ScrollView>
       </View>
       <View style={styles.radiusRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Change distance radius"
-          onPress={() => setFiltersOpen(true)}
-          style={[styles.radius, { backgroundColor: colors.brandSoft }]}
-        >
-          <Ionicons name="location-outline" size={13} color={colors.brand} />
-          <AppText variant="caption" color="brand">
-            {g.filters.radiusMeters ? RADIUS_LABELS[g.filters.radiusMeters] : 'All distances'}
-          </AppText>
-          <Ionicons name="chevron-down" size={12} color={colors.brand} />
-        </Pressable>
         <AppText variant="caption" color="textFaint">
           {plans ? 'Find your next plan' : 'Your profile appears first'}
         </AppText>
@@ -314,14 +301,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
     gap: 8,
-  },
-  radius: {
-    flexDirection: 'row',
-    gap: 4,
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 14,
   },
   search: {
     marginHorizontal: 16,

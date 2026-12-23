@@ -2413,3 +2413,13 @@ public launch.
 **Decision.** After sign-in a full-screen setup gate asks for anything missing, and cannot be skipped: (1) a name, now also asked on the signup screen, and (2) location permission plus one successful location update. Location is re-checked whenever the app returns to the foreground, so turning it off in Settings brings the screen back and turning it on lets the person straight in. "Don't ask again" switches the button to Open Settings. Both steps offer Sign out.
 
 **Revisit when** an iOS build ships (the gate asks on iOS instead of checking silently), or if store review objects to location being required (Kinnred is location-based, which store policies allow when explained).
+
+## D-090 — Circle invite links; verified-only badge; one distance control (2026-12-23)
+
+**Invite links.** Every circle can have a secret 8-character invite code (`circles.invite_code`, unique, 32-letter alphabet without look-alikes, 40 bits). Admins get it from Invite → Share invite link, which shares `https://<api>/c/<code>` plus the code; Reset link replaces it and the old one stops working at once. A signed-in user enters the code (or pastes the link) in Circles → Join with code, sees the circle's name, tier and member count, and joins.
+
+Joining through a link makes you a member straight away on every tier, Incognito included: the link is the admin's invitation (like a group invite link), and it is the only way an Incognito circle can be found, since Incognito stays invisible to non-members everywhere else. Invite-only circles still show Request to join to people who find them by browsing. A wrong code and a circle whose admin is blocked with the viewer both answer "not found". The public `/c/<code>` page names no circle and reads nothing from the database, so a leaked link reveals nothing to someone without a Kinnred account.
+
+Tapping the link straight into the app needs a `kinnred://` intent filter, a native change held back for the next APK so this ships over the air.
+
+**Also.** The Grid card shows a badge only for verified people (it showed a tick on everyone). The "All distances" chip under the tabs is removed; distance is set in the Filters sheet beside Search.

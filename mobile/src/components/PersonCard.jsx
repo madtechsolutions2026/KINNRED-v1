@@ -80,11 +80,17 @@ export const PersonCard = memo(function PersonCard({ person, onPress, width, isS
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.top}>
-        <Ionicons
-          name={person.isVerified ? 'shield-checkmark-outline' : 'checkmark-circle-outline'}
-          size={13}
-          color="#FFFFFF"
-        />
+        {/* A badge only for verified people; nothing for everyone else. */}
+        {person.isVerified ? (
+          <Ionicons
+            name="shield-checkmark"
+            size={14}
+            color="#FFFFFF"
+            accessibilityLabel="Verified"
+          />
+        ) : (
+          <View />
+        )}
         {isSelf ? (
           <View style={styles.you}>
             <AppText style={styles.youText}>You</AppText>
