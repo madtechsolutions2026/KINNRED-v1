@@ -260,6 +260,11 @@ function build(opts: {
       scheduling as never,
       { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
       { presignRead: jest.fn(), delete: jest.fn() } as never,
+      {
+        listViewablePhotos: jest.fn().mockResolvedValue([]),
+        listViewableAesthetics: jest.fn().mockResolvedValue([]),
+      } as never,
+      { resolveMany: jest.fn().mockResolvedValue(new Map()) } as never,
     ),
     prisma,
     blocks,
@@ -1057,6 +1062,50 @@ describe('CirclesService', () => {
       ]);
       const res = await service.listComments('user-mira', 'CIRCLE0001', 'post-1', {});
       expect(res.comments.map((c) => c.id)).toEqual(['c1']);
+    });
+
+    it("never uses a locked person's photo as their avatar, only an aesthetic", async () => {
+      const { service } = build({
+        circle: circleRow({ memberships: [member] }),
+        posts: [postRow()],
+      });
+      const internals = service as unknown as {
+        visibility: { resolveMany: jest.Mock };
+        media: { listViewablePhotos: jest.Mock; listViewableAesthetics: jest.Mock };
+      };
+      internals.visibility.resolveMany.mockResolvedValue(
+        new Map([[ADMIN, { access: 'BLURRED', aestheticsVisible: true }]]),
+      );
+      internals.media.listViewablePhotos.mockResolvedValue([
+        { id: 'p', url: 'REAL-PHOTO', blurred: false },
+      ]);
+      internals.media.listViewableAesthetics.mockResolvedValue([{ id: 'a', url: 'AESTHETIC' }]);
+
+      const res = await service.listPosts('user-mira', 'CIRCLE0001', {});
+
+      expect(res.posts[0].author.avatar).toBe('AESTHETIC');
+      expect(internals.media.listViewablePhotos).not.toHaveBeenCalled();
+    });
+
+    it('uses the real photo as avatar only when it is unlocked for the viewer', async () => {
+      const { service } = build({
+        circle: circleRow({ memberships: [member] }),
+        posts: [postRow()],
+      });
+      const internals = service as unknown as {
+        visibility: { resolveMany: jest.Mock };
+        media: { listViewablePhotos: jest.Mock };
+      };
+      internals.visibility.resolveMany.mockResolvedValue(
+        new Map([[ADMIN, { access: 'UNLOCKED', aestheticsVisible: true }]]),
+      );
+      internals.media.listViewablePhotos.mockResolvedValue([
+        { id: 'p', url: 'REAL-PHOTO', blurred: false },
+      ]);
+
+      const res = await service.listPosts('user-mira', 'CIRCLE0001', {});
+
+      expect(res.posts[0].author.avatar).toBe('REAL-PHOTO');
     });
 
     it("refuses to let a member delete someone else's comment", async () => {

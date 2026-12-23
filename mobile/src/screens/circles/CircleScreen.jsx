@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from '@/lib/router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from '@/lib/router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { AppText } from '@/components/AppText';
@@ -16,7 +16,8 @@ import { Button } from '@/components/Button';
 import { BackButton } from '@/components/BackButton';
 import { CirclePostComposer } from '@/components/CirclePostComposer';
 import { CirclePostCard } from '@/components/CirclePostCard';
-import { PostCommentsSheet } from '@/components/PostCommentsSheet';
+import { RingAvatar } from '@/components/RingAvatar';
+import { useProfile } from '@/lib/profile';
 import { ReportSheet } from '@/components/ReportSheet';
 import { useCircles } from '@/lib/circles';
 import { onRealtime } from '@/lib/realtime';
@@ -34,7 +35,6 @@ import {
   TIER_LABELS,
 } from '@/lib/circles-api';
 import { ApiError } from '@/lib/api';
-import { relativeTime } from '@/lib/format';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
@@ -47,7 +47,8 @@ export default function CircleDetailScreen() {
   const [circle, setCircle] = useState(null);
   const [posts, setPosts] = useState([]);
   const [reportTarget, setReportTarget] = useState(null);
-  const [commentsFor, setCommentsFor] = useState(null);
+  const { profile: me } = useProfile();
+  const myAvatar = me?.photos?.[0]?.url ?? me?.aesthetics?.[0]?.url ?? null;
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -210,6 +211,41 @@ export default function CircleDetailScreen() {
     [act, shortId, circle?.viewer?.isAdmin],
   );
 
+  const openComments = useCallback(
+    (post, opts = {}) =>
+      router.push({
+        pathname: `/circles/${shortId}/posts/${post.id}`,
+        params: { focus: !!opts.focus, emoji: opts.emoji ?? '' },
+      }),
+    [router, shortId],
+  );
+
+  const openProfile = useCallback(
+    (personId) => router.push(`/circles/${shortId}/people/${encodeURIComponent(personId)}`),
+    [router, shortId],
+  );
+
+  // Coming back from the comments screen: refresh counts and previews.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnce.current) {
+        focusedOnce.current = true;
+        return;
+      }
+      getPosts(shortId, { limit: 20 })
+        .then((p) =>
+          setPosts((cur) => {
+            const fresh = new Map(p.posts.map((x) => [x.id, x]));
+            const merged = cur.map((x) => fresh.get(x.id) ?? x);
+            const known = new Set(cur.map((x) => x.id));
+            return [...p.posts.filter((x) => !known.has(x.id)), ...merged];
+          }),
+        )
+        .catch(() => {});
+    }, [shortId]),
+  );
+
   if (loading && !circle) {
     return (
       <SafeAreaView style={[styles.center, { backgroundColor: colors.bg }]}>
@@ -318,6 +354,22 @@ export default function CircleDetailScreen() {
         </AppText>
       ) : null}
 
+      {isMember && circle.viewer.isAdmin ? (
+        <Pressable
+          onPress={() => setComposerOpen(true)}
+          style={[
+            styles.sharePrompt,
+            { borderColor: colors.border, backgroundColor: colors.surface },
+          ]}
+        >
+          <RingAvatar uri={myAvatar} name={me?.displayName} size={34} ring />
+          <AppText variant="body" color="textFaint" style={styles.sharePromptText}>
+            Share a moment with {circle.name}…
+          </AppText>
+          <Ionicons name="images-outline" size={22} color={colors.brand} />
+        </Pressable>
+      ) : null}
+
       {isMember ? (
         <AppText variant="overline" color="textFaint" style={styles.feedLabel}>
           Posts
@@ -355,7 +407,7 @@ export default function CircleDetailScreen() {
       <FlatList
         data={isMember ? posts : []}
         keyExtractor={(p) => p.id}
-        ListHeaderComponent={header}
+        ListHeaderComponent={<View style={styles.headerPad}>{header}</View>}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -383,20 +435,13 @@ export default function CircleDetailScreen() {
           <CirclePostCard
             post={item}
             onToggleLike={onToggleLike}
-            onOpenComments={setCommentsFor}
+            myAvatar={myAvatar}
+            myName={me?.displayName}
+            onOpenComments={openComments}
+            onOpenProfile={openProfile}
             onMenu={openPostMenu}
           />
         )}
-      />
-
-      <PostCommentsSheet
-        visible={!!commentsFor}
-        circleShortId={circle.publicShortId}
-        post={commentsFor}
-        onClose={() => setCommentsFor(null)}
-        onCountChange={(postId, n) =>
-          setPosts((cur) => cur.map((p) => (p.id === postId ? { ...p, commentCount: n } : p)))
-        }
       />
 
       <ReportSheet
@@ -475,7 +520,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing[3],
     paddingBottom: spacing[3],
   },
-  list: { paddingHorizontal: spacing[6], paddingBottom: spacing[10], gap: spacing[3] },
+  list: { paddingBottom: spacing[10] },
+  headerPad: { paddingHorizontal: spacing[6] },
+  sharePrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    padding: spacing[3],
+    paddingRight: spacing[4],
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    marginBottom: spacing[5],
+  },
+  sharePromptText: { flex: 1 },
   hero: { gap: spacing[3], marginBottom: spacing[5] },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexWrap: 'wrap' },
   tierChip: {

@@ -44,6 +44,8 @@ const ROUTES = [
   ['/circles/:shortId/chat', ['Main', 'circles', 'circles/[shortId]', 'chat']],
   ['/circles/:shortId/members', ['Main', 'circles', 'circles/[shortId]', 'members']],
   ['/circles/:shortId/settings', ['Main', 'circles', 'circles/[shortId]', 'settings']],
+  ['/circles/:shortId/posts/:postId', ['Main', 'circles', 'circles/[shortId]', 'post']],
+  ['/circles/:shortId/people/:personId', ['Main', 'circles', 'circles/[shortId]', 'person']],
   ['/myspace', ['Main', 'myspace', 'myspace/index']],
   ['/myspace/edit', ['Main', 'myspace', 'myspace/edit']],
   ['/myspace/photos', ['Main', 'myspace', 'myspace/photos']],

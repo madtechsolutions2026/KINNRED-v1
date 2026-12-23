@@ -22,7 +22,10 @@ import { useTheme } from '@/theme/theme';
 export default function PublicProfileScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { shortId } = useLocalSearchParams();
+  // Opened from the Grid as /grid/:shortId, or from a circle as
+  // /circles/:circleId/people/:personId (where shortId is the circle's).
+  const params = useLocalSearchParams();
+  const shortId = params.personId ?? params.shortId;
   const { reload: reloadPings } = usePings();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);

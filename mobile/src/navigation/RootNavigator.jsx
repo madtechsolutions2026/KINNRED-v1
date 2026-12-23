@@ -33,6 +33,7 @@ import CircleScreen from '@/screens/circles/CircleScreen';
 import CircleChatScreen from '@/screens/circles/CircleChatScreen';
 import CircleMembersScreen from '@/screens/circles/CircleMembersScreen';
 import CircleSettingsScreen from '@/screens/circles/CircleSettingsScreen';
+import PostScreen from '@/screens/circles/PostScreen';
 import MyspaceScreen from '@/screens/myspace/MyspaceScreen';
 import EditProfileScreen from '@/screens/myspace/EditProfileScreen';
 import PhotosScreen, { AestheticsScreen } from '@/screens/myspace/PhotosScreen';
@@ -121,6 +122,8 @@ function CircleNavigator({ route }) {
       <CircleStack.Screen name="chat" component={CircleChatScreen} initialParams={{ shortId }} />
       <CircleStack.Screen name="members" component={CircleMembersScreen} initialParams={{ shortId }} />
       <CircleStack.Screen name="settings" component={CircleSettingsScreen} initialParams={{ shortId }} options={fromBottom} />
+      <CircleStack.Screen name="post" component={PostScreen} initialParams={{ shortId }} />
+      <CircleStack.Screen name="person" component={PersonScreen} initialParams={{ shortId }} />
     </CircleStack.Navigator>
   );
 }

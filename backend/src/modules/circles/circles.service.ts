@@ -13,6 +13,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { BlocksService } from '../../common/blocks/blocks.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { StorageService } from '../media/storage/storage.service';
+import { MediaService } from '../media/media.service';
+import {
+  PhotoAccess,
+  VisibilityService,
+} from '../../common/visibility/visibility.service';
 import { APP_CONFIG } from '../../config/config.module';
 import { generatePublicShortId } from '../../common/ids/public-short-id';
 import {
@@ -119,6 +124,8 @@ export class CirclesService {
     @InjectQueue(QUEUES.SCHEDULING) private readonly scheduling: Queue,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
+    private readonly media: MediaService,
+    private readonly visibility: VisibilityService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -927,11 +934,53 @@ export class CirclesService {
       }),
       this.prisma.circlePostComment.findMany({
         where: { postId: { in: ids } },
-        select: { postId: true, authorId: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          postId: true,
+          authorId: true,
+          body: true,
+          createdAt: true,
+          author: {
+            select: {
+              publicShortId: true,
+              profile: { select: { displayName: true } },
+            },
+          },
+        },
       }),
     ]);
+    // Up to a few recent likers per post, for "Liked by Ananya and 4 others".
+    const likers = await this.prisma.circlePostLike.findMany({
+      where: { postId: { in: ids } },
+      orderBy: { createdAt: 'desc' },
+      take: ids.length * 6,
+      select: {
+        postId: true,
+        userId: true,
+        user: {
+          select: {
+            publicShortId: true,
+            profile: { select: { displayName: true } },
+          },
+        },
+      },
+    });
     const blocked = await this.blocks.blockedIdsAmong(viewerId, [
-      ...new Set(comments.map((c) => c.authorId)),
+      ...new Set([
+        ...comments.map((c) => c.authorId),
+        ...likers.map((l) => l.userId),
+      ]),
+    ]);
+    const shownLikers = new Map<string, typeof likers>();
+    for (const l of likers) {
+      if (blocked.has(l.userId)) continue;
+      const list = shownLikers.get(l.postId) ?? [];
+      if (list.length < 3) shownLikers.set(l.postId, [...list, l]);
+    }
+    const avatars = await this.avatarsFor(viewerId, [
+      ...posts.map((p) => p.authorId),
+      ...[...shownLikers.values()].flat().map((l) => l.userId),
     ]);
     const urls = await Promise.all(
       images.map((i) =>
@@ -941,6 +990,28 @@ export class CirclesService {
     const liked = new Set(mine.map((m) => m.postId));
     return posts.map((p) => ({
       ...this.shapePost(p, viewerId),
+      author: {
+        ...this.shapePost(p, viewerId).author,
+        avatar: avatars.get(p.authorId) ?? null,
+      },
+      likedBy: (shownLikers.get(p.id) ?? []).map((l) => ({
+        publicShortId: l.user.publicShortId,
+        displayName: l.user.profile?.displayName ?? null,
+        avatar: avatars.get(l.userId) ?? null,
+      })),
+      // The two newest visible comments, oldest first, for the feed preview.
+      commentsPreview: comments
+        .filter((c) => c.postId === p.id && !blocked.has(c.authorId))
+        .slice(0, 2)
+        .reverse()
+        .map((c) => ({
+          id: c.id,
+          body: c.body,
+          author: {
+            publicShortId: c.author.publicShortId,
+            displayName: c.author.profile?.displayName ?? null,
+          },
+        })),
       images: images
         .map((img, i) => ({ img, url: urls[i] }))
         .filter((x) => x.img.postId === p.id)
@@ -1049,8 +1120,18 @@ export class CirclesService {
     const page = (hasMore ? rows.slice(0, take) : rows).filter(
       (r) => !blocked.has(r.authorId),
     );
+    const avatars = await this.avatarsFor(
+      userId,
+      page.map((c) => c.authorId),
+    );
     return {
-      comments: page.map((c) => this.shapeComment(c, userId, isAdmin)),
+      comments: page.map((c) => ({
+        ...this.shapeComment(c, userId, isAdmin),
+        author: {
+          ...this.shapeComment(c, userId, isAdmin).author,
+          avatar: avatars.get(c.authorId) ?? null,
+        },
+      })),
       nextCursor: hasMore ? rows[take - 1].id : null,
     };
   }
@@ -1070,7 +1151,12 @@ export class CirclesService {
       data: { postId: post.id, authorId: userId, body: dto.body },
       select: this.COMMENT_SELECT,
     });
-    return this.shapeComment(row, userId, isAdmin);
+    const avatars = await this.avatarsFor(userId, [userId]);
+    const shaped = this.shapeComment(row, userId, isAdmin);
+    return {
+      ...shaped,
+      author: { ...shaped.author, avatar: avatars.get(userId) ?? null },
+    };
   }
 
   /** Its author, or a circle admin, may delete a comment. */
@@ -1097,6 +1183,37 @@ export class CirclesService {
     }
     await this.prisma.circlePostComment.delete({ where: { id: c.id } });
     return { deleted: true };
+  }
+
+  /**
+   * The small round picture shown next to a name in posts and comments.
+   * Same rule as a Grid card (D-085): the real first photo only when the
+   * shared VisibilityService unlocks it for this viewer, otherwise the first
+   * aesthetic, otherwise none. A locked photo, blurred or not, is never used.
+   */
+  private async avatarsFor(viewerId: string, userIds: string[]) {
+    const ids = [...new Set(userIds)];
+    const out = new Map<string, string | null>();
+    if (!ids.length) return out;
+    const decisions = await this.visibility.resolveMany(viewerId, ids);
+    await Promise.all(
+      ids.map(async (id) => {
+        const d = decisions.get(id);
+        if (d?.access === PhotoAccess.UNLOCKED) {
+          const photos = await this.media.listViewablePhotos(id, PhotoAccess.UNLOCKED);
+          if (photos[0] && !photos[0].blurred) {
+            out.set(id, photos[0].url);
+            return;
+          }
+        }
+        const aesthetics = await this.media.listViewableAesthetics(
+          id,
+          d?.aestheticsVisible ?? false,
+        );
+        out.set(id, aesthetics[0]?.url ?? null);
+      }),
+    );
+    return out;
   }
 
   private readonly COMMENT_SELECT = {

@@ -1,6 +1,7 @@
 import { memo, useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import LinearGradient from 'react-native-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -12,21 +13,23 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { AppText } from './AppText';
-import { Avatar } from './Avatar';
+import { AvatarStack, RingAvatar } from './RingAvatar';
 import { Img as Image } from './Img';
 import { ImpactFeedbackStyle, impactAsync } from '@/lib/haptics';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
 const HEART = '#FF3040';
-const CARD_GUTTER = spacing[5];
+const QUICK = ['❤️', '🙌', '🔥', '😍'];
 
-function timeAgo(iso) {
+export function timeAgo(iso, long = false) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const unit = (n, short, word) =>
+    long ? `${n} ${word}${n === 1 ? '' : 's'} ago` : `${n}${short}`;
   if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 604800) return `${Math.floor(s / 86400)}d`;
+  if (s < 3600) return unit(Math.floor(s / 60), 'm', 'minute');
+  if (s < 86400) return unit(Math.floor(s / 3600), 'h', 'hour');
+  if (s < 604800) return unit(Math.floor(s / 86400), 'd', 'day');
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
@@ -37,23 +40,28 @@ function ratioOf(images) {
   return Math.min(1.91, Math.max(0.8, first.width / first.height));
 }
 
+const nameOf = (p) => p?.displayName ?? `@${p?.publicShortId}`;
+
 /**
- * A circle post in the Instagram style (D-087): author, swipeable photos with
- * double-tap to like, like / comment actions, caption and a comments link.
- * Likes are optimistic; `onToggleLike` returns a promise and the card rolls
- * back if it fails.
+ * A circle post, Instagram-style (D-087): ringed author picture, edge-to-edge
+ * swipeable photos with double-tap like, heart / comment actions, "Liked by",
+ * caption, a two-comment preview and an add-a-comment row. Short text-only
+ * posts become a soft gradient card. Likes are optimistic; `onToggleLike`
+ * returns a promise and the card rolls back if it fails.
  */
 export const CirclePostCard = memo(function CirclePostCard({
   post,
+  myAvatar,
+  myName,
   onToggleLike,
   onOpenComments,
+  onOpenProfile,
   onMenu,
 }) {
   const { colors } = useTheme();
-  const { width: screenW } = useWindowDimensions();
-  const mediaW = screenW - CARD_GUTTER * 2;
+  const { width } = useWindowDimensions();
   const images = post.images ?? [];
-  const mediaH = Math.round(mediaW / ratioOf(images));
+  const mediaH = Math.round(width / ratioOf(images));
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [liked, setLiked] = useState(post.likedByMe);
@@ -72,7 +80,7 @@ export const CirclePostCard = memo(function CirclePostCard({
   const btnScale = useSharedValue(1);
   const bigHeart = useAnimatedStyle(() => ({
     opacity: heartScale.value > 0 ? 1 : 0,
-    transform: [{ scale: heartScale.value }],
+    transform: [{ scale: heartScale.value }, { rotate: `${(1 - heartScale.value) * -12}deg` }],
   }));
   const btnStyle = useAnimatedStyle(() => ({ transform: [{ scale: btnScale.value }] }));
 
@@ -83,7 +91,7 @@ export const CirclePostCard = memo(function CirclePostCard({
       const prev = { liked, likes };
       setLiked(next);
       setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
-      btnScale.value = withSequence(withSpring(1.3, { damping: 8 }), withSpring(1));
+      btnScale.value = withSequence(withSpring(1.35, { damping: 6 }), withSpring(1));
       try {
         const res = await onToggleLike(post, next);
         if (res && typeof res.likeCount === 'number') setLikes(res.likeCount);
@@ -108,22 +116,38 @@ export const CirclePostCard = memo(function CirclePostCard({
     .onEnd(() => {
       heartScale.value = withSequence(
         withSpring(1, { damping: 7, stiffness: 220 }),
-        withDelay(380, withTiming(0, { duration: 180 })),
+        withDelay(420, withTiming(0, { duration: 180 })),
       );
       runOnJS(likeFromDoubleTap)();
     });
 
-  const name = post.author.displayName ?? `@${post.author.publicShortId}`;
+  const author = post.author;
+  const body = post.body ?? '';
   const scheduled = post.scheduledFor && new Date(post.scheduledFor) > new Date();
-  const long = (post.body ?? '').length > 140 || (post.body ?? '').split('\n').length > 3;
+  const textCard = images.length === 0 && body.length > 0 && body.length <= 220;
+  const long = body.length > 125 || body.split('\n').length > 2;
+  const others = likes - (post.likedBy?.length ? 1 : 0);
+
+  const heartOverlay = (
+    <Animated.View pointerEvents="none" style={[styles.bigHeart, bigHeart]}>
+      <Ionicons name="heart" size={104} color="#FFFFFF" style={styles.heartShadow} />
+    </Animated.View>
+  );
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={styles.post}>
+      {/* header */}
       <View style={styles.head}>
-        <Avatar name={post.author.displayName} size={34} />
-        <View style={styles.headText}>
+        <RingAvatar
+          uri={author.avatar}
+          name={author.displayName}
+          size={38}
+          ring
+          onPress={() => onOpenProfile(author.publicShortId)}
+        />
+        <Pressable style={styles.headText} onPress={() => onOpenProfile(author.publicShortId)}>
           <AppText variant="bodyStrong" numberOfLines={1}>
-            {name}
+            {nameOf(author)}
           </AppText>
           {scheduled ? (
             <View style={styles.sched}>
@@ -134,20 +158,19 @@ export const CirclePostCard = memo(function CirclePostCard({
             </View>
           ) : (
             <AppText variant="caption" color="textFaint">
-              {timeAgo(post.createdAt)}
+              Circle admin
             </AppText>
           )}
-        </View>
-        {onMenu ? (
-          <Pressable onPress={() => onMenu(post)} hitSlop={10} accessibilityLabel="Post options">
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
+        </Pressable>
+        <Pressable onPress={() => onMenu(post)} hitSlop={12} accessibilityLabel="Post options">
+          <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+        </Pressable>
       </View>
 
+      {/* media */}
       {images.length ? (
         <GestureDetector gesture={doubleTap}>
-          <View style={{ width: mediaW, height: mediaH }}>
+          <View style={{ width, height: mediaH }}>
             <FlatList
               data={images}
               keyExtractor={(i) => i.id}
@@ -156,47 +179,64 @@ export const CirclePostCard = memo(function CirclePostCard({
               bounces={false}
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={(e) =>
-                setPage(Math.round(e.nativeEvent.contentOffset.x / mediaW))
+                setPage(Math.round(e.nativeEvent.contentOffset.x / width))
               }
               renderItem={({ item }) => (
                 <Image
                   source={{ uri: item.url }}
-                  style={{ width: mediaW, height: mediaH, backgroundColor: colors.surfaceHover }}
+                  style={{ width, height: mediaH, backgroundColor: colors.surfaceHover }}
                   contentFit="cover"
-                  transition={180}
+                  transition={200}
                 />
               )}
             />
             {images.length > 1 ? (
               <View style={styles.counter}>
-                <AppText variant="caption" style={styles.counterText}>
+                <AppText style={styles.counterText}>
                   {page + 1}/{images.length}
                 </AppText>
               </View>
             ) : null}
-            <Animated.View pointerEvents="none" style={[styles.bigHeart, bigHeart]}>
-              <Ionicons name="heart" size={96} color="#FFFFFF" style={styles.heartShadow} />
-            </Animated.View>
+            {heartOverlay}
           </View>
+        </GestureDetector>
+      ) : textCard ? (
+        <GestureDetector gesture={doubleTap}>
+          <LinearGradient
+            colors={['#FFB38A', '#FF6F8E', '#C86DD7']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.textCard, { width, minHeight: width * 0.72 }]}
+          >
+            <AppText
+              variant={body.length < 90 ? 'title' : 'headline'}
+              align="center"
+              style={styles.textCardText}
+            >
+              {body}
+            </AppText>
+            {heartOverlay}
+          </LinearGradient>
         </GestureDetector>
       ) : null}
 
+      {/* actions */}
       <View style={styles.actions}>
         <Pressable
           onPress={() => void setLike(!liked)}
-          hitSlop={8}
+          hitSlop={10}
           accessibilityLabel={liked ? 'Unlike' : 'Like'}
         >
           <Animated.View style={btnStyle}>
             <Ionicons
               name={liked ? 'heart' : 'heart-outline'}
-              size={27}
+              size={28}
               color={liked ? HEART : colors.text}
             />
           </Animated.View>
         </Pressable>
-        <Pressable onPress={() => onOpenComments(post)} hitSlop={8} accessibilityLabel="Comments">
-          <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
+        <Pressable onPress={() => onOpenComments(post)} hitSlop={10} accessibilityLabel="Comments">
+          <Ionicons name="chatbubble-outline" size={25} color={colors.text} style={styles.flip} />
         </Pressable>
         <View style={styles.flex} />
         {images.length > 1 ? (
@@ -204,24 +244,57 @@ export const CirclePostCard = memo(function CirclePostCard({
             {images.map((img, i) => (
               <View
                 key={img.id}
-                style={[styles.dot, { backgroundColor: i === page ? colors.brand : colors.border }]}
+                style={[
+                  styles.dot,
+                  i === page
+                    ? { backgroundColor: colors.brand, width: 14 }
+                    : { backgroundColor: colors.border },
+                ]}
               />
             ))}
           </View>
         ) : null}
+        <View style={styles.flex} />
+        <View style={styles.actionSpacer} />
       </View>
 
       <View style={styles.body}>
+        {/* liked by */}
         {likes > 0 ? (
-          <AppText variant="bodyStrong">
-            {likes} {likes === 1 ? 'like' : 'likes'}
-          </AppText>
+          <View style={styles.likedRow}>
+            <AvatarStack people={post.likedBy} size={18} />
+            <AppText variant="footnote" style={styles.likedText}>
+              {post.likedBy?.length ? (
+                <>
+                  Liked by{' '}
+                  <AppText variant="footnote" style={styles.bold}>
+                    {nameOf(post.likedBy[0])}
+                  </AppText>
+                  {others > 0 ? (
+                    <>
+                      {' '}
+                      and{' '}
+                      <AppText variant="footnote" style={styles.bold}>
+                        {others} {others === 1 ? 'other' : 'others'}
+                      </AppText>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <AppText variant="footnote" style={styles.bold}>
+                  {likes} {likes === 1 ? 'like' : 'likes'}
+                </AppText>
+              )}
+            </AppText>
+          </View>
         ) : null}
-        {post.body ? (
+
+        {/* caption (skipped when the text already is the card) */}
+        {body && !textCard ? (
           <Pressable onPress={() => setExpanded(true)} disabled={!long || expanded}>
-            <AppText variant="body" numberOfLines={expanded ? undefined : 3}>
-              <AppText variant="bodyStrong">{name} </AppText>
-              {post.body}
+            <AppText variant="body" numberOfLines={expanded ? undefined : 2}>
+              <AppText variant="bodyStrong">{nameOf(author)} </AppText>
+              {body}
             </AppText>
             {long && !expanded ? (
               <AppText variant="footnote" color="textFaint">
@@ -230,57 +303,85 @@ export const CirclePostCard = memo(function CirclePostCard({
             ) : null}
           </Pressable>
         ) : null}
-        <Pressable onPress={() => onOpenComments(post)} hitSlop={4}>
-          <AppText variant="footnote" color="textMuted">
-            {post.commentCount > 0
-              ? `View ${
-                  post.commentCount === 1 ? '1 comment' : `all ${post.commentCount} comments`
-                }`
-              : 'Add a comment…'}
+
+        {/* comments preview */}
+        {post.commentCount > 2 ? (
+          <Pressable onPress={() => onOpenComments(post)} hitSlop={4}>
+            <AppText variant="footnote" color="textFaint">
+              View all {post.commentCount} comments
+            </AppText>
+          </Pressable>
+        ) : null}
+        {(post.commentsPreview ?? []).map((c) => (
+          <Pressable key={c.id} onPress={() => onOpenComments(post)}>
+            <AppText variant="footnote" numberOfLines={2}>
+              <AppText variant="footnote" style={styles.bold}>
+                {nameOf(c.author)}{' '}
+              </AppText>
+              {c.body}
+            </AppText>
+          </Pressable>
+        ))}
+
+        {/* add a comment */}
+        <Pressable style={styles.addRow} onPress={() => onOpenComments(post, { focus: true })}>
+          <RingAvatar uri={myAvatar} name={myName} size={26} />
+          <AppText variant="footnote" color="textFaint" style={styles.flex}>
+            Add a comment…
           </AppText>
+          {QUICK.map((e) => (
+            <Pressable
+              key={e}
+              onPress={() => onOpenComments(post, { focus: true, emoji: e })}
+              hitSlop={4}
+            >
+              <AppText style={styles.quick}>{e}</AppText>
+            </Pressable>
+          ))}
         </Pressable>
+
+        <AppText style={[styles.when, { color: colors.textFaint }]}>
+          {timeAgo(post.createdAt, true).toUpperCase()}
+        </AppText>
       </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: CARD_GUTTER,
-    marginBottom: spacing[6],
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    overflow: 'hidden',
-  },
+  post: { marginBottom: spacing[7] },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
+    paddingBottom: spacing[3],
   },
   headText: { flex: 1 },
   sched: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   counter: {
     position: 'absolute',
-    top: spacing[3],
-    right: spacing[3],
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing[3],
+    top: spacing[4],
+    right: spacing[4],
+    backgroundColor: 'rgba(20,20,20,0.6)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
     paddingVertical: 3,
   },
-  counterText: { color: '#FFFFFF' },
-  bigHeart: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  counterText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  bigHeart: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   heartShadow: {
-    textShadowColor: 'rgba(0,0,0,0.35)',
-    textShadowRadius: 18,
+    textShadowColor: 'rgba(0,0,0,0.3)',
+    textShadowRadius: 20,
     textShadowOffset: { width: 0, height: 4 },
   },
+  textCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[9],
+  },
+  textCardText: { color: '#FFFFFF' },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -288,13 +389,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[4],
   },
+  flip: { transform: [{ scaleX: -1 }] },
   flex: { flex: 1 },
-  dots: { flexDirection: 'row', gap: 4 },
+  actionSpacer: { width: 53 },
+  dots: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  body: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[3],
-    paddingBottom: spacing[5],
-    gap: spacing[2],
-  },
+  body: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: 5 },
+  likedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  likedText: { flex: 1 },
+  bold: { fontWeight: '700' },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: 4 },
+  quick: { fontSize: 15 },
+  when: { fontSize: 10, letterSpacing: 0.4, marginTop: 2 },
 });
