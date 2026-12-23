@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COUNTRIES } from '@/lib/countries';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
 import { AppText } from './AppText';
+import { AnimatedSheet } from './AnimatedSheet';
 
 export function CountryPickerModal({ visible, onClose, onSelect, selectedCode }) {
   const { colors } = useTheme();
@@ -21,13 +22,8 @@ export function CountryPickerModal({ visible, onClose, onSelect, selectedCode })
   }, [query]);
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="pageSheet"
-    >
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <AnimatedSheet visible={visible} onClose={onClose} fullHeight>
+      <SafeAreaView edges={['bottom']} style={styles.safe}>
         <View style={styles.header}>
           <AppText variant="headline">Select country</AppText>
           <Pressable onPress={onClose} hitSlop={12}>
@@ -40,7 +36,10 @@ export function CountryPickerModal({ visible, onClose, onSelect, selectedCode })
         <View
           style={[
             styles.search,
-            { backgroundColor: colors.fieldBg, borderColor: colors.fieldBorder },
+            {
+              backgroundColor: colors.fieldBg,
+              borderColor: colors.fieldBorder,
+            },
           ]}
         >
           <TextInput
@@ -86,7 +85,7 @@ export function CountryPickerModal({ visible, onClose, onSelect, selectedCode })
           }}
         />
       </SafeAreaView>
-    </Modal>
+    </AnimatedSheet>
   );
 }
 

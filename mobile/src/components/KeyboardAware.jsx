@@ -41,7 +41,11 @@ export function KeyboardAware({ style, children, extraOffset = 0 }) {
   }, [extraOffset]);
 
   return (
-    <View ref={ref} collapsable={false} style={[style, padding ? { paddingBottom: padding } : null]}>
+    <View
+      ref={ref}
+      collapsable={false}
+      style={[style, padding ? { paddingBottom: padding } : null]}
+    >
       {children}
     </View>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -81,6 +81,20 @@ export default function GridScreen() {
     [profile],
   );
   const people = self ? [self, ...matches] : matches;
+  const myShortId = profile?.publicShortId;
+  // Stable across renders, so memoised cards don't re-render while scrolling.
+  // Your own card opens your profile as others see it (client spec).
+  const renderCard = useCallback(
+    ({ item }) => (
+      <PersonCard
+        person={item}
+        width={cardWidth}
+        isSelf={item.publicShortId === myShortId}
+        onPress={() => router.push('/grid/' + item.publicShortId)}
+      />
+    ),
+    [cardWidth, myShortId, router],
+  );
   function select(f) {
     setPlans(!!f.plans);
     if (f.plans) return;
@@ -255,16 +269,14 @@ export default function GridScreen() {
               </View>
             ) : null
           }
-          renderItem={({ item }) => (
-            <PersonCard
-              person={item}
-              width={cardWidth}
-              isSelf={item.publicShortId === profile?.publicShortId}
-              // Your own card opens your profile as others see it (client
-              // spec); editing stays in Myspace.
-              onPress={() => router.push('/grid/' + item.publicShortId)}
-            />
-          )}
+          renderItem={renderCard}
+          // Smooth scrolling on mid-range phones: render a screenful first,
+          // keep a modest window around the viewport, recycle off-screen rows.
+          initialNumToRender={12}
+          maxToRenderPerBatch={9}
+          windowSize={7}
+          removeClippedSubviews
+          updateCellsBatchingPeriod={40}
         />
       )}
       <GridFilterSheet

@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
@@ -18,7 +11,7 @@ import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
-import { KeyboardAware } from './KeyboardAware';
+import { AnimatedSheet } from './AnimatedSheet';
 
 const MAX_DETAILS = 1000;
 
@@ -56,7 +49,12 @@ export function ReportSheet({ visible, target, blockShortId, onClose, onDone }) 
     setError(null);
     let blocked = false;
     try {
-      await reportContent({ targetType: target.type, targetId: target.id, reason, details });
+      await reportContent({
+        targetType: target.type,
+        targetId: target.id,
+        reason,
+        details,
+      });
       if (blockShortId && alsoBlock) {
         try {
           await blockUser(blockShortId);
@@ -69,120 +67,124 @@ export function ReportSheet({ visible, target, blockShortId, onClose, onDone }) 
       onDone?.({ blocked });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setError('This is no longer available.');
-      else if (e instanceof ApiError && e.status === 429) setError('Too many reports. Try again in a minute.');
-      else setError(e instanceof ApiError ? e.message : 'Couldn’t send the report. Check your connection.');
+      else if (e instanceof ApiError && e.status === 429)
+        setError('Too many reports. Try again in a minute.');
+      else
+        setError(
+          e instanceof ApiError ? e.message : 'Couldn’t send the report. Check your connection.',
+        );
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAware
-          style={{ flex: 1, justifyContent: 'flex-end' }}
+    <AnimatedSheet visible={visible} onClose={onClose}>
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: spacing[3], paddingBottom: spacing[4] }}
+          showsVerticalScrollIndicator={false}
         >
-          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.bgElevated }]}>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: spacing[3], paddingBottom: spacing[4] }}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.handle}>
-                <View style={[styles.grip, { backgroundColor: colors.border }]} />
+          {sent ? (
+            <View style={styles.done}>
+              <Ionicons name="shield-checkmark-outline" size={40} color={colors.success} />
+              <AppText variant="headline" align="center">
+                Thanks for telling us
+              </AppText>
+              <AppText variant="footnote" color="textMuted" align="center">
+                Our team reviews every report, usually within 24 hours. The person isn’t told who
+                reported them.
+              </AppText>
+              <View style={{ height: spacing[3] }} />
+              <Button label="Done" onPress={onClose} />
+            </View>
+          ) : (
+            <>
+              <AppText variant="headline">Report {target?.label ?? ''}</AppText>
+              <AppText variant="footnote" color="textMuted">
+                What’s wrong? Your report is private.
+              </AppText>
+
+              <View
+                style={[
+                  styles.card,
+                  {
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                  },
+                ]}
+              >
+                {REPORT_REASONS.map((r, i) => {
+                  const selected = reason === r.value;
+                  return (
+                    <Pressable
+                      key={r.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      onPress={() => setReason(r.value)}
+                      style={[
+                        styles.reason,
+                        i > 0 && {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <AppText variant="body" style={{ flex: 1 }}>
+                        {r.label}
+                      </AppText>
+                      <Ionicons
+                        name={selected ? 'radio-button-on' : 'radio-button-off'}
+                        size={20}
+                        color={selected ? colors.brand : colors.textFaint}
+                      />
+                    </Pressable>
+                  );
+                })}
               </View>
 
-              {sent ? (
-                <View style={styles.done}>
-                  <Ionicons name="shield-checkmark-outline" size={40} color={colors.success} />
-                  <AppText variant="headline" align="center">
-                    Thanks for telling us
-                  </AppText>
-                  <AppText variant="footnote" color="textMuted" align="center">
-                    Our team reviews every report, usually within 24 hours. The person isn’t told who
-                    reported them.
-                  </AppText>
-                  <View style={{ height: spacing[3] }} />
-                  <Button label="Done" onPress={onClose} />
-                </View>
-              ) : (
-                <>
-                  <AppText variant="headline">Report {target?.label ?? ''}</AppText>
-                  <AppText variant="footnote" color="textMuted">
-                    What’s wrong? Your report is private.
-                  </AppText>
+              <TextInput
+                accessibilityLabel="More details"
+                value={details}
+                onChangeText={(t) => setDetails(t.slice(0, MAX_DETAILS))}
+                placeholder="Anything else we should know? (optional)"
+                placeholderTextColor={colors.textFaint}
+                multiline
+                style={[
+                  styles.input,
+                  noWebOutline,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.fieldBg,
+                    borderColor: colors.fieldBorder,
+                    fontSize: typeScale.body.fontSize,
+                  },
+                ]}
+              />
 
-                  <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                    {REPORT_REASONS.map((r, i) => {
-                      const selected = reason === r.value;
-                      return (
-                        <Pressable
-                          key={r.value}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected }}
-                          onPress={() => setReason(r.value)}
-                          style={[
-                            styles.reason,
-                            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                          ]}
-                        >
-                          <AppText variant="body" style={{ flex: 1 }}>
-                            {r.label}
-                          </AppText>
-                          <Ionicons
-                            name={selected ? 'radio-button-on' : 'radio-button-off'}
-                            size={20}
-                            color={selected ? colors.brand : colors.textFaint}
-                          />
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+              {blockShortId ? (
+                <SettingRow
+                  label="Also block them"
+                  description="You won’t see each other anywhere on Kinnred."
+                  value={alsoBlock}
+                  onValueChange={setAlsoBlock}
+                />
+              ) : null}
 
-                  <TextInput
-                    accessibilityLabel="More details"
-                    value={details}
-                    onChangeText={(t) => setDetails(t.slice(0, MAX_DETAILS))}
-                    placeholder="Anything else we should know? (optional)"
-                    placeholderTextColor={colors.textFaint}
-                    multiline
-                    style={[
-                      styles.input,
-                      noWebOutline,
-                      {
-                        color: colors.text,
-                        backgroundColor: colors.fieldBg,
-                        borderColor: colors.fieldBorder,
-                        fontSize: typeScale.body.fontSize,
-                      },
-                    ]}
-                  />
+              {error ? (
+                <AppText variant="footnote" color="danger">
+                  {error}
+                </AppText>
+              ) : null}
 
-                  {blockShortId ? (
-                    <SettingRow
-                      label="Also block them"
-                      description="You won’t see each other anywhere on Kinnred."
-                      value={alsoBlock}
-                      onValueChange={setAlsoBlock}
-                    />
-                  ) : null}
-
-                  {error ? (
-                    <AppText variant="footnote" color="danger">
-                      {error}
-                    </AppText>
-                  ) : null}
-
-                  <Button label="Send report" onPress={submit} loading={sending} disabled={!reason} />
-                  <Button label="Cancel" variant="ghost" onPress={onClose} />
-                </>
-              )}
-            </ScrollView>
-          </SafeAreaView>
-        </KeyboardAware>
-      </View>
-    </Modal>
+              <Button label="Send report" onPress={submit} loading={sending} disabled={!reason} />
+              <Button label="Cancel" variant="ghost" onPress={onClose} />
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </AnimatedSheet>
   );
 }
 
@@ -204,8 +206,17 @@ const styles = StyleSheet.create({
   },
   handle: { alignItems: 'center', paddingVertical: spacing[4] },
   grip: { width: 40, height: 4, borderRadius: 2 },
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
-  reason: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[5], paddingVertical: spacing[4] },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    overflow: 'hidden',
+  },
+  reason: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing[5],
+    paddingVertical: spacing[4],
+  },
   input: {
     minHeight: 80,
     maxHeight: 140,

@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  ScrollView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -15,7 +8,7 @@ import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
-import { KeyboardAware } from './KeyboardAware';
+import { AnimatedSheet } from './AnimatedSheet';
 
 const MAX = 500;
 
@@ -50,69 +43,56 @@ export function PingComposeSheet({ visible, toPublicShortId, toName, onClose, on
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAware
-          style={{ flex: 1, justifyContent: 'flex-end' }}
+    <AnimatedSheet visible={visible} onClose={onClose}>
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+          showsVerticalScrollIndicator={false}
         >
-          <SafeAreaView
-            edges={['bottom']}
-            style={[styles.sheet, { backgroundColor: colors.bgElevated }]}
-          >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.handle}>
-                <View style={[styles.grip, { backgroundColor: colors.border }]} />
-              </View>
-              <AppText variant="headline">Ping {toName}</AppText>
-              <AppText variant="footnote" color="textMuted" style={styles.sub}>
-                Add a note so they know why you’re reaching out. Optional.
-              </AppText>
+          <AppText variant="headline">Ping {toName}</AppText>
+          <AppText variant="footnote" color="textMuted" style={styles.sub}>
+            Add a note so they know why you’re reaching out. Optional.
+          </AppText>
 
-              <TextInput
-                accessibilityLabel="Opening message"
-                value={message}
-                onChangeText={setMessage}
-                placeholder="Hey — saw we both…"
-                placeholderTextColor={colors.textFaint}
-                multiline
-                maxLength={MAX + 40}
-                style={[
-                  typeScale.body,
-                  styles.input,
-                  {
-                    color: colors.text,
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                  noWebOutline,
-                ]}
-              />
-              <AppText variant="caption" color="textFaint" align="right">
-                {message.trim().length}/{MAX}
-              </AppText>
+          <TextInput
+            accessibilityLabel="Opening message"
+            value={message}
+            onChangeText={setMessage}
+            placeholder="Hey — saw we both…"
+            placeholderTextColor={colors.textFaint}
+            multiline
+            maxLength={MAX + 40}
+            style={[
+              typeScale.body,
+              styles.input,
+              {
+                color: colors.text,
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+              noWebOutline,
+            ]}
+          />
+          <AppText variant="caption" color="textFaint" align="right">
+            {message.trim().length}/{MAX}
+          </AppText>
 
-              {error ? (
-                <AppText variant="footnote" color="danger" style={styles.err}>
-                  {error}
-                </AppText>
-              ) : null}
+          {error ? (
+            <AppText variant="footnote" color="danger" style={styles.err}>
+              {error}
+            </AppText>
+          ) : null}
 
-              <Button
-                label="Send ping"
-                onPress={submit}
-                loading={sending}
-                disabled={message.trim().length > MAX}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </KeyboardAware>
-      </View>
-    </Modal>
+          <Button
+            label="Send ping"
+            onPress={submit}
+            loading={sending}
+            disabled={message.trim().length > MAX}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    </AnimatedSheet>
   );
 }
 

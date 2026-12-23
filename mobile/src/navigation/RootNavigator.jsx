@@ -54,12 +54,17 @@ function useStackOptions(extra) {
   return {
     headerShown: false,
     contentStyle: { backgroundColor: colors.bg },
-    animation: 'slide_from_right',
+    // iOS-style slide on Android too (the previous screen eases left as the
+    // new one arrives), with swipe-back from anywhere on iOS.
+    animation: 'ios_from_right',
+    animationDuration: 320,
+    fullScreenGestureEnabled: true,
     ...extra,
   };
 }
 
-const fromBottom = { animation: 'slide_from_bottom' };
+// Full-screen editors (edit profile, photos, create circle) rise from below.
+const fromBottom = { animation: 'slide_from_bottom', animationDuration: 340 };
 
 // ---- Start: where a fresh launch lands ------------------------------------
 function StartScreen() {
@@ -183,7 +188,12 @@ function TabsNavigator() {
           />
         )
       }
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.bg },
+        // Switching tabs cross-fades with a slight shift instead of cutting.
+        animation: 'shift',
+      }}
     >
       <Tabs.Screen name="grid" component={GridNavigator} options={{ title: 'Grid' }} />
       <Tabs.Screen name="pings" component={PingsNavigator} options={{ title: 'Pings' }} />

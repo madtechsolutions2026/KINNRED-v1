@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Img as Image } from '@/components/Img';
 import LinearGradient from 'react-native-linear-gradient';
@@ -29,7 +29,7 @@ function KinnredPlaceholder({ initials }) {
   );
 }
 
-export function PersonCard({ person, onPress, width, isSelf = false }) {
+export const PersonCard = memo(function PersonCard({ person, onPress, width, isSelf = false }) {
   const [failed, setFailed] = useState(false);
   // What the card shows (D-085, client spec):
   //   photos unlocked            → first photo
@@ -124,7 +124,7 @@ export function PersonCard({ person, onPress, width, isSelf = false }) {
       </View>
     </Pressable>
   );
-}
+});
 const styles = StyleSheet.create({
   card: {
     aspectRatio: 0.72,

@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -19,6 +10,7 @@ import { LOOKING_FOR_LABELS } from '@/lib/users-api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
+import { AnimatedSheet } from './AnimatedSheet';
 
 const GENDERS = [
   { value: 'FEMALE', label: 'Female' },
@@ -80,98 +72,87 @@ export function GridFilterSheet({ visible, initial, onClose, onApply }) {
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAvoidingView
-          style={{ flex: 1, justifyContent: 'flex-end' }}
-          behavior={Platform.OS === 'web' ? undefined : 'padding'}
-        >
-          <SafeAreaView
-            edges={['bottom']}
-            style={[styles.sheet, { backgroundColor: colors.bgElevated }]}
-          >
-            <View style={styles.header}>
-              <AppText variant="headline">Filters</AppText>
-              <Pressable onPress={reset} hitSlop={8}>
-                <AppText variant="subhead" color="textMuted">
-                  Reset
-                </AppText>
-              </Pressable>
-            </View>
+    <AnimatedSheet visible={visible} onClose={onClose}>
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <View style={styles.header}>
+          <AppText variant="headline">Filters</AppText>
+          <Pressable onPress={reset} hitSlop={8}>
+            <AppText variant="subhead" color="textMuted">
+              Reset
+            </AppText>
+          </Pressable>
+        </View>
 
-            <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-              <Group title="Distance">
-                <View style={styles.chips}>
-                  <SelectChip
-                    label="All distances"
-                    selected={radiusMeters === undefined}
-                    onPress={() => setRadius(undefined)}
-                  />
-                  {GRID_RADII.map((r) => (
-                    <SelectChip
-                      key={r}
-                      label={RADIUS_LABELS[r].replace('Within ', '')}
-                      selected={radiusMeters === r}
-                      onPress={() => setRadius(r)}
-                    />
-                  ))}
-                </View>
-              </Group>
-
-              <Group title="Age">
-                <View style={styles.ageRow}>
-                  <AgeInput value={minAge} onChange={setMinAge} placeholder="18" />
-                  <AppText variant="body" color="textFaint">
-                    to
-                  </AppText>
-                  <AgeInput value={maxAge} onChange={setMaxAge} placeholder="120" />
-                </View>
-              </Group>
-
-              <Group title="Gender">
-                <View style={styles.chips}>
-                  {GENDERS.map((g) => (
-                    <SelectChip
-                      key={g.value}
-                      label={g.label}
-                      selected={genders.includes(g.value)}
-                      onPress={() => setGenders((c) => toggle(c, g.value))}
-                    />
-                  ))}
-                </View>
-              </Group>
-
-              <Group title="Looking for">
-                <View style={styles.chips}>
-                  {LOOKING_FOR.map((l) => (
-                    <SelectChip
-                      key={l}
-                      label={LOOKING_FOR_LABELS[l]}
-                      selected={lookingFor.includes(l)}
-                      onPress={() => setLookingFor((c) => toggle(c, l))}
-                    />
-                  ))}
-                </View>
-              </Group>
-
-              <View style={[styles.onlineCard, { borderColor: colors.border }]}>
-                <SettingRow
-                  label="Online right now"
-                  description="Only people whose location updated in the last few minutes."
-                  value={onlineOnly}
-                  onValueChange={setOnlineOnly}
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          <Group title="Distance">
+            <View style={styles.chips}>
+              <SelectChip
+                label="All distances"
+                selected={radiusMeters === undefined}
+                onPress={() => setRadius(undefined)}
+              />
+              {GRID_RADII.map((r) => (
+                <SelectChip
+                  key={r}
+                  label={RADIUS_LABELS[r].replace('Within ', '')}
+                  selected={radiusMeters === r}
+                  onPress={() => setRadius(r)}
                 />
-              </View>
-            </ScrollView>
-
-            <View style={styles.footer}>
-              <Button label="Show results" onPress={apply} />
+              ))}
             </View>
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+          </Group>
+
+          <Group title="Age">
+            <View style={styles.ageRow}>
+              <AgeInput value={minAge} onChange={setMinAge} placeholder="18" />
+              <AppText variant="body" color="textFaint">
+                to
+              </AppText>
+              <AgeInput value={maxAge} onChange={setMaxAge} placeholder="120" />
+            </View>
+          </Group>
+
+          <Group title="Gender">
+            <View style={styles.chips}>
+              {GENDERS.map((g) => (
+                <SelectChip
+                  key={g.value}
+                  label={g.label}
+                  selected={genders.includes(g.value)}
+                  onPress={() => setGenders((c) => toggle(c, g.value))}
+                />
+              ))}
+            </View>
+          </Group>
+
+          <Group title="Looking for">
+            <View style={styles.chips}>
+              {LOOKING_FOR.map((l) => (
+                <SelectChip
+                  key={l}
+                  label={LOOKING_FOR_LABELS[l]}
+                  selected={lookingFor.includes(l)}
+                  onPress={() => setLookingFor((c) => toggle(c, l))}
+                />
+              ))}
+            </View>
+          </Group>
+
+          <View style={[styles.onlineCard, { borderColor: colors.border }]}>
+            <SettingRow
+              label="Online right now"
+              description="Only people whose location updated in the last few minutes."
+              value={onlineOnly}
+              onValueChange={setOnlineOnly}
+            />
+          </View>
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <Button label="Show results" onPress={apply} />
+        </View>
+      </SafeAreaView>
+    </AnimatedSheet>
   );
 }
 

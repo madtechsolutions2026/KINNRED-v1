@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  ScrollView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { AppText } from './AppText';
@@ -16,7 +9,7 @@ import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { noWebOutline } from '@/theme/web';
-import { KeyboardAware } from './KeyboardAware';
+import { AnimatedSheet } from './AnimatedSheet';
 
 const MAX = 2000;
 const PRESETS = [
@@ -42,7 +35,10 @@ export function CirclePostComposer({ visible, circleShortId, onClose, onPosted }
         scheduleHours != null
           ? new Date(Date.now() + scheduleHours * 3600_000).toISOString()
           : undefined;
-      const post = await createPost(circleShortId, { body: text, scheduledFor });
+      const post = await createPost(circleShortId, {
+        body: text,
+        scheduledFor,
+      });
       setBody('');
       setScheduleHours(null);
       onPosted(post);
@@ -54,87 +50,74 @@ export function CirclePostComposer({ visible, circleShortId, onClose, onPosted }
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropFill} onPress={onClose} />
-        <KeyboardAware
-          style={{ flex: 1, justifyContent: 'flex-end' }}
+    <AnimatedSheet visible={visible} onClose={onClose}>
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8 }}
+          showsVerticalScrollIndicator={false}
         >
-          <SafeAreaView
-            edges={['bottom']}
-            style={[styles.sheet, { backgroundColor: colors.bgElevated }]}
-          >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: 8 }}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.handle}>
-                <View style={[styles.grip, { backgroundColor: colors.border }]} />
-              </View>
-              <AppText variant="headline">New post</AppText>
-              <AppText variant="footnote" color="textMuted" style={styles.sub}>
-                This goes to every member of the circle.
-              </AppText>
+          <AppText variant="headline">New post</AppText>
+          <AppText variant="footnote" color="textMuted" style={styles.sub}>
+            This goes to every member of the circle.
+          </AppText>
 
-              <TextInput
-                value={body}
-                onChangeText={setBody}
-                placeholder="Share an update, a plan, a reminder…"
-                placeholderTextColor={colors.textFaint}
-                multiline
-                maxLength={MAX + 40}
-                style={[
-                  typeScale.body,
-                  styles.input,
-                  {
-                    color: colors.text,
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                  noWebOutline,
-                ]}
+          <TextInput
+            value={body}
+            onChangeText={setBody}
+            placeholder="Share an update, a plan, a reminder…"
+            placeholderTextColor={colors.textFaint}
+            multiline
+            maxLength={MAX + 40}
+            style={[
+              typeScale.body,
+              styles.input,
+              {
+                color: colors.text,
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+              noWebOutline,
+            ]}
+          />
+          <AppText variant="caption" color="textFaint" align="right">
+            {body.trim().length}/{MAX}
+          </AppText>
+
+          <AppText variant="overline" color="textFaint" style={styles.scheduleLabel}>
+            Schedule
+          </AppText>
+          <View style={styles.presets}>
+            <Preset
+              label="Post now"
+              on={scheduleHours == null}
+              onPress={() => setScheduleHours(null)}
+            />
+            {PRESETS.map((p) => (
+              <Preset
+                key={p.label}
+                label={p.label}
+                on={scheduleHours === p.hours}
+                onPress={() => setScheduleHours(p.hours)}
               />
-              <AppText variant="caption" color="textFaint" align="right">
-                {body.trim().length}/{MAX}
-              </AppText>
+            ))}
+          </View>
 
-              <AppText variant="overline" color="textFaint" style={styles.scheduleLabel}>
-                Schedule
-              </AppText>
-              <View style={styles.presets}>
-                <Preset
-                  label="Post now"
-                  on={scheduleHours == null}
-                  onPress={() => setScheduleHours(null)}
-                />
-                {PRESETS.map((p) => (
-                  <Preset
-                    key={p.label}
-                    label={p.label}
-                    on={scheduleHours === p.hours}
-                    onPress={() => setScheduleHours(p.hours)}
-                  />
-                ))}
-              </View>
+          {error ? (
+            <AppText variant="footnote" color="danger" style={styles.err}>
+              {error}
+            </AppText>
+          ) : null}
 
-              {error ? (
-                <AppText variant="footnote" color="danger" style={styles.err}>
-                  {error}
-                </AppText>
-              ) : null}
-
-              <Button
-                label={scheduleHours == null ? 'Post' : 'Schedule post'}
-                onPress={submit}
-                loading={submitting}
-                disabled={!body.trim()}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </KeyboardAware>
-      </View>
-    </Modal>
+          <Button
+            label={scheduleHours == null ? 'Post' : 'Schedule post'}
+            onPress={submit}
+            loading={submitting}
+            disabled={!body.trim()}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    </AnimatedSheet>
   );
 }
 
@@ -187,7 +170,12 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   scheduleLabel: { marginTop: spacing[3] },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginBottom: spacing[2] },
+  presets: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
+    marginBottom: spacing[2],
+  },
   preset: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
