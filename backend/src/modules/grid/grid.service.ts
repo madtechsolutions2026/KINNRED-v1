@@ -249,7 +249,9 @@ export class GridService {
               : distanceLabel(row.distanceMeters),
           online: this.isOnline(row.locationUpdatedAt),
           photo: photos[0] ?? null,
-          photosBlurred: access === PhotoAccess.BLURRED,
+          // Locked only when there are photos behind the lock; someone with no
+          // photos has nothing to unlock, so no lock badge.
+          photosBlurred: access === PhotoAccess.BLURRED && photos.length > 0,
           // Shown instead of a locked or missing photo (D-085). The app picks:
           // unlocked photo → photo; otherwise this; otherwise the placeholder.
           aesthetic: aesthetics[0] ?? null,

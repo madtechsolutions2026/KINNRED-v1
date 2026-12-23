@@ -286,7 +286,7 @@ export class UsersService {
       interests: target.profile?.interests ?? [],
       lookingFor: target.profile?.lookingFor ?? [],
       photos,
-      photosBlurred: decision.access === PhotoAccess.BLURRED,
+      photosBlurred: decision.access === PhotoAccess.BLURRED && photos.length > 0,
       aesthetics,
     };
   }
@@ -387,7 +387,7 @@ export class UsersService {
           viewCount: v.viewCount,
           lastViewedAt: v.lastViewedAt,
           photo: photos[0] ?? null,
-          photosBlurred: access === PhotoAccess.BLURRED,
+          photosBlurred: access === PhotoAccess.BLURRED && photos.length > 0,
           aesthetic: aesthetics[0] ?? null,
         };
       }),

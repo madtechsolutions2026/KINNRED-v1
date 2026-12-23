@@ -396,6 +396,11 @@ describe('GridService', () => {
         ]),
       );
 
+      // 'b' has a (blurred) photo behind its lock.
+      media.listViewablePhotos.mockImplementation((id: string) =>
+        Promise.resolve(id === 'b' ? [{ id: 'p', url: 'blurred' }] : []),
+      );
+
       const { results } = await service.nearby('viewer', radiusQuery());
 
       expect(media.listViewablePhotos).toHaveBeenCalledWith(
@@ -410,6 +415,22 @@ describe('GridService', () => {
       expect(media.listViewableAesthetics).toHaveBeenCalledWith('a', true);
       expect(media.listViewableAesthetics).toHaveBeenCalledWith('b', true);
       expect(media.listViewableAesthetics).toHaveBeenCalledWith(expect.any(String), false);
+    });
+
+    it('shows no lock for a locked person who has no photos at all', async () => {
+      visibility.resolveMany.mockResolvedValueOnce(
+        new Map([
+          [
+            'a',
+            { targetUserId: 'a', access: PhotoAccess.BLURRED, reason: 'y', aestheticsVisible: true },
+          ],
+        ]),
+      );
+      media.listViewablePhotos.mockResolvedValue([]);
+
+      const { results } = await service.nearby('viewer', radiusQuery());
+
+      expect(results[0].photosBlurred).toBe(false);
     });
 
     it('asks BlocksService for the exclusion list rather than deriving it in SQL', async () => {
