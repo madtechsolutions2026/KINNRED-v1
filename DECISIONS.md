@@ -2405,3 +2405,11 @@ public launch.
 **Contrast.** Body text 15.2:1, muted 5.9:1, hints 4.75:1 on cream; white on the brand button 4.1:1 (bold, large).
 
 **Revisit when** the client's "last design" font file arrives (fonts are unchanged here).
+
+## D-089 — Location and notification permissions restored; name and location required (2026-12-23)
+
+**Bug.** Removing Expo (D-082) dropped the Android permissions that `app.json` used to add: `ACCESS_COARSE_LOCATION` and (via expo-notifications) `POST_NOTIFICATIONS`. Without a manifest entry Android refuses the runtime request silently, so no real phone ever shared a location (every real user showed no distance and sorted last on the Grid) and push could not display on Android 13+. Both are declared again; coarse location only, since the Grid needs neighbourhood precision and the server fuzzes it anyway. APK 1.1.2 (versionCode 102).
+
+**Decision.** After sign-in a full-screen setup gate asks for anything missing, and cannot be skipped: (1) a name, now also asked on the signup screen, and (2) location permission plus one successful location update. Location is re-checked whenever the app returns to the foreground, so turning it off in Settings brings the screen back and turning it on lets the person straight in. "Don't ask again" switches the button to Open Settings. Both steps offer Sign out.
+
+**Revisit when** an iOS build ships (the gate asks on iOS instead of checking silently), or if store review objects to location being required (Kinnred is location-based, which store policies allow when explained).

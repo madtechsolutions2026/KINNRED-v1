@@ -8,6 +8,7 @@ import { BackButton } from '@/components/BackButton';
 import { SelectChip } from '@/components/SelectChip';
 import { Reveal } from '@/components/Reveal';
 import { register, toStoredSession } from '@/lib/auth-api';
+import { updateProfile } from '@/lib/users-api';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDobInput, parseDob } from '@/lib/dob';
@@ -31,13 +32,14 @@ export default function RegisterScreen() {
   const params = useLocalSearchParams();
   const ticket = params.registrationTicket ?? '';
 
+  const [name, setName] = useState('');
   const [gender, setGender] = useState(null);
   const [dob, setDob] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   const { iso, error: dobError } = useMemo(() => parseDob(dob), [dob]);
-  const canSubmit = !!gender && !!iso && !submitting;
+  const canSubmit = !!name.trim() && !!gender && !!iso && !submitting;
   const willLock = gender ? LOCKED_BY_DEFAULT.includes(gender) : false;
 
   async function onCreate() {
@@ -51,8 +53,11 @@ export default function RegisterScreen() {
         dateOfBirth: iso,
       });
       await signIn(toStoredSession(res.session, res.userId));
-      // New account — land in Myspace to finish the profile before browsing.
-      router.replace('/myspace');
+      // The name is required (D-089). If saving it fails the setup screen
+      // asks again right after, so the account is never left nameless.
+      await updateProfile({ displayName: name.trim() }).catch(() => {});
+      // Next: the setup screen asks for location, then the Grid opens.
+      router.replace('/grid');
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         setError('Your session expired. Go back and request a new code.');
@@ -73,9 +78,34 @@ export default function RegisterScreen() {
       <Reveal style={styles.head}>
         <AppText variant="display">A few{'\n'}basics</AppText>
         <AppText variant="body" color="textMuted" style={styles.sub}>
-          Used for age and discovery filters. You can refine your profile later in Myspace.
+          Your name is shown to people you meet. Age and gender are used for discovery filters.
         </AppText>
       </Reveal>
+
+      <View style={styles.section}>
+        <AppText variant="overline" color="textFaint">
+          Your name
+        </AppText>
+        <View
+          style={[
+            styles.dobField,
+            { backgroundColor: colors.fieldBg, borderColor: colors.fieldBorder },
+          ]}
+        >
+          <TextInput
+            value={name}
+            onChangeText={(t) => {
+              setName(t);
+              setError(null);
+            }}
+            placeholder="What should people call you?"
+            placeholderTextColor={colors.textFaint}
+            maxLength={40}
+            autoCapitalize="words"
+            style={[typeScale.headline, styles.dobInput, { color: colors.text }, noWebOutline]}
+          />
+        </View>
+      </View>
 
       <View style={styles.section}>
         <AppText variant="overline" color="textFaint">

@@ -7,11 +7,23 @@ Geolocation.setRNConfiguration({
   locationProvider: 'auto',
 });
 
+/** Whether location is already allowed, without showing a prompt. */
+export async function hasLocationPermission() {
+  if (Platform.OS === 'android') {
+    return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
+  }
+  return null; // iOS has no silent check here; callers ask instead.
+}
+
+let blockedForever = false;
+
 async function requestPermission() {
   if (Platform.OS === 'android') {
     const result = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
     );
+    // "Don't ask again": the prompt will never show again, only Settings helps.
+    blockedForever = result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
     return result === PermissionsAndroid.RESULTS.GRANTED;
   }
   return new Promise((resolve) => {
@@ -45,7 +57,7 @@ export async function getCurrentLocation() {
     if (!granted) {
       return {
         ok: false,
-        reason: 'denied',
+        reason: blockedForever ? 'blocked' : 'denied',
         message: 'Location permission is off. Enable it in Settings to see people near you.',
       };
     }

@@ -3,6 +3,12 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- Selfie verification (react-native-image-crop-picker openCamera). -->
   <uses-permission android:name="android.permission.CAMERA" />
+  <!-- Lost when Expo was removed (D-089): without these Android refuses the
+       runtime prompt silently, so no phone could share its location and
+       push notifications could not show on Android 13+. Coarse only: the
+       Grid needs neighbourhood-level position and the server fuzzes it. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <application
     android:name=".MainApplication"

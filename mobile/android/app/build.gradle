@@ -24,7 +24,7 @@ if (keystorePropsFile.exists()) {
 // Play needs every upload to have a higher versionCode. EAS kept the old count
 // on its servers, so this starts at 100; raise it for each store upload, or pass
 // -PkinnredVersionCode=NNN on the command line.
-def kinnredVersionCode = (project.findProperty("kinnredVersionCode") ?: "101").toInteger()
+def kinnredVersionCode = (project.findProperty("kinnredVersionCode") ?: "102").toInteger()
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -107,7 +107,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode kinnredVersionCode
-        versionName "1.1.1"
+        versionName "1.1.2"
     }
 
     flavorDimensions "variant"

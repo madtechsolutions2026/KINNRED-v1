@@ -23,6 +23,7 @@ import DesignPreviewScreen from '@/screens/DesignPreviewScreen';
 import PhoneScreen from '@/screens/auth/PhoneScreen';
 import VerifyScreen from '@/screens/auth/VerifyScreen';
 import RegisterScreen from '@/screens/auth/RegisterScreen';
+import { SetupGate } from '@/screens/onboarding/SetupGate';
 import GridScreen from '@/screens/grid/GridScreen';
 import PersonScreen from '@/screens/grid/PersonScreen';
 import PingsScreen from '@/screens/pings/PingsScreen';
@@ -218,7 +219,9 @@ function MainScreen() {
     <ProfileProvider>
       <PingsProvider>
         <CirclesProvider>
-          <TabsNavigator />
+          <SetupGate>
+            <TabsNavigator />
+          </SetupGate>
         </CirclesProvider>
       </PingsProvider>
     </ProfileProvider>
