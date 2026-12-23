@@ -96,7 +96,16 @@ export function mountOta(express: Express): boolean {
   // Without this parser a publish arrives with an empty body ("Unexpected end
   // of JSON input"). Reads (GET) were unaffected, which is why testing them
   // alone did not show it.
-  const parseJson = json({ limit: '1mb' });
+  //
+  // Wrapped, NOT passed directly: Nest skips registering its own global JSON
+  // parser if any router layer is named "jsonParser" (isMiddlewareApplied in
+  // ExpressAdapter) — and express.json() returns exactly that name. Passing it
+  // directly silently disabled body parsing for the WHOLE API (every POST
+  // arrived empty). The wrapper's name keeps Nest's check from matching.
+  const jsonBody = json({ limit: '1mb' });
+  const parseJson = function otaJsonBody(req: Request, res: Response, next: NextFunction) {
+    jsonBody(req, res, next);
+  };
   express.use('/hot-updater/admin', adminAuth(env.OTA_ADMIN_TOKEN), parseJson, toNodeHandler(hotUpdater.handlers.admin));
   express.use('/hot-updater', parseJson, toNodeHandler(hotUpdater.handlers.client));
   return true;
