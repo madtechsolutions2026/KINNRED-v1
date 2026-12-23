@@ -160,6 +160,20 @@ export class AdminController {
     return this.admin.listVerification(q);
   }
 
+  @Get('verification/:id/images')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Selfie and profile photos of a PENDING request, for review',
+    description:
+      'Short-lived read URLs only. Every call is written to the admin audit log.',
+  })
+  verificationImages(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('id') id: string,
+  ) {
+    return this.admin.verificationImages(admin, id);
+  }
+
   @Post('verification/:id/decide')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

@@ -8,6 +8,8 @@ import { Prisma } from '../../generated/prisma/client';
 import {
   AdminRole,
   CircleMembershipStatus,
+  MediaKind,
+  MediaStatus,
   RevocationReason,
   VerificationState,
 } from '../../generated/prisma/enums';
@@ -15,6 +17,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { hashLowEntropySecret } from '../../common/crypto/secret-hash';
 import { VerificationService } from '../verification/verification.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StorageService } from '../media/storage/storage.service';
 import { AdminAuthService } from './admin-auth.service';
 import type { AuthenticatedAdmin } from './admin-auth.guard';
 import type {
@@ -68,6 +71,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly verification: VerificationService,
     private readonly notifications: NotificationsService,
+    private readonly storage: StorageService,
   ) {}
 
   // ---------------------------------------------------------------- overview
@@ -445,6 +449,73 @@ export class AdminService {
       })),
       nextCursor: rows.length > limit ? page[page.length - 1].id : null,
     };
+  }
+
+  /**
+   * The selfie of a PENDING request next to the user's profile photos, so a
+   * reviewer can check it is the same person (client rule: the selfie is
+   * compared with the profile photos only).
+   *
+   * KYC images are the most sensitive thing we store, so: only while the
+   * request is PENDING (nothing to review afterwards), short-lived read URLs
+   * only, never the storage keys, and every look is written to the audit log
+   * against the admin who looked.
+   */
+  async verificationImages(admin: AuthenticatedAdmin, requestId: string) {
+    const request = await this.prisma.verificationRequest.findUnique({
+      where: { id: requestId },
+      select: { state: true, userId: true, selfieAssetId: true },
+    });
+    if (!request) throw new NotFoundException('Verification request not found');
+    if (request.state !== VerificationState.PENDING) {
+      throw new BadRequestException('Only pending requests can be reviewed');
+    }
+
+    const selfie = request.selfieAssetId
+      ? await this.prisma.mediaAsset.findUnique({
+          where: { id: request.selfieAssetId },
+          select: { ownerId: true, kind: true, status: true, storageKey: true },
+        })
+      : null;
+    const selfieOk =
+      selfie &&
+      selfie.ownerId === request.userId &&
+      selfie.kind === MediaKind.KYC_DOCUMENT &&
+      selfie.status === MediaStatus.READY;
+
+    const photos = await this.prisma.mediaAsset.findMany({
+      where: {
+        ownerId: request.userId,
+        kind: MediaKind.PROFILE_PHOTO,
+        status: MediaStatus.READY,
+      },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      take: 9,
+      select: { id: true, storageKey: true },
+    });
+
+    const [selfieUrl, photoUrls] = await Promise.all([
+      selfieOk
+        ? this.storage.presignRead(MediaKind.KYC_DOCUMENT, selfie.storageKey)
+        : Promise.resolve(null),
+      Promise.all(
+        photos.map((p) =>
+          this.storage.presignRead(MediaKind.PROFILE_PHOTO, p.storageKey),
+        ),
+      ),
+    ]);
+
+    await this.prisma.$transaction((tx) =>
+      this.audit(
+        tx,
+        admin,
+        'verification.view_images',
+        'verification',
+        requestId,
+      ),
+    );
+
+    return { selfieUrl, photoUrls };
   }
 
   decideVerification(

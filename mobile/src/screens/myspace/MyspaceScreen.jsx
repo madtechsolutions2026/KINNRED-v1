@@ -142,6 +142,29 @@ export default function MyspaceScreen() {
           />
         </View>
 
+        {!p.isVerified ? (
+          <Pressable
+            onPress={() => router.push('/myspace/verification')}
+            style={({ pressed }) => [
+              styles.linkRow,
+              styles.verifyRow,
+              {
+                backgroundColor: pressed ? colors.surfaceHover : colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Ionicons name="shield-checkmark-outline" size={20} color={colors.brand} />
+            <View style={styles.linkLabel}>
+              <AppText variant="bodyStrong">Get verified</AppText>
+              <AppText variant="footnote" color="textMuted">
+                Take a selfie to get the verified badge
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+          </Pressable>
+        ) : null}
+
         {/* Photo strip */}
         {p.photos.length > 0 ? (
           <Pressable onPress={() => router.push('/myspace/photos')} style={styles.strip}>
@@ -452,5 +475,6 @@ const styles = StyleSheet.create({
   },
   linkLabel: { flex: 1 },
   linkRowTight: { marginTop: 0, marginBottom: spacing[3] },
+  verifyRow: { marginTop: spacing[5] },
   footer: { marginTop: spacing[9], gap: spacing[4] },
 });

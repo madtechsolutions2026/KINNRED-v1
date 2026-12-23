@@ -93,6 +93,7 @@ export const api = {
     request('POST', `/users/${encodeURIComponent(shortId)}/unverify`, { reason }),
 
   verification: (p) => request('GET', `/verification${qs(p)}`),
+  verificationImages: (id) => request('GET', `/verification/${encodeURIComponent(id)}/images`),
   decide: (id, outcome, reason) =>
     request('POST', `/verification/${encodeURIComponent(id)}/decide`, {
       outcome,

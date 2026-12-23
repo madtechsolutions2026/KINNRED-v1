@@ -2373,3 +2373,13 @@ blank blur.
 **Open (client "to confirm"):** blocking faces in aesthetics needs a paid
 face-detection service; for testing, reports + admin review. Revisit before
 public launch.
+
+## D-086 — Selfie verification: manual review against profile photos (2026-12-23)
+
+**Decision.** Verification is a front-camera selfie taken in the app, uploaded as a `KYC_DOCUMENT` to the separate KYC bucket, and reviewed by an admin who compares it with the user's profile photos (client rule: compare against photos only, no ID document). `KYC_PROVIDER=manual` on the staging deploy, so requests wait in the admin Verification queue instead of the mock's unsigned-webhook dead end.
+
+**How the selfie is protected (§2.4).** The admin endpoint `GET admin/verification/:id/images` serves short-lived (≤5 min) read URLs only while the request is `PENDING`, never storage keys, and writes `verification.view_images` to the admin audit log on every call; the admin page loads it only when a reviewer opens a row. `GET /media/:id/url` now refuses `KYC_DOCUMENT`, so no user-facing endpoint returns a KYC URL, not even to its owner. A new attempt deletes the user's earlier selfies first, so only the one under review is kept.
+
+**Native change.** The installed APK did not declare `CAMERA`, so the picker's runtime request was refused; the permission was added and `versionName` bumped to 1.1.1 so OTA bundles that use the camera only reach installs that have it.
+
+**Revisit when** a liveness/face-match vendor is chosen (CLAUDE.md §6): it plugs in behind `KycProvider` and the manual queue becomes the fallback.

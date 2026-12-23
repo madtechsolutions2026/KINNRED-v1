@@ -36,6 +36,7 @@ import CircleSettingsScreen from '@/screens/circles/CircleSettingsScreen';
 import MyspaceScreen from '@/screens/myspace/MyspaceScreen';
 import EditProfileScreen from '@/screens/myspace/EditProfileScreen';
 import PhotosScreen, { AestheticsScreen } from '@/screens/myspace/PhotosScreen';
+import VerificationScreen from '@/screens/myspace/VerificationScreen';
 import QrScreen from '@/screens/myspace/QrScreen';
 import ViewersScreen from '@/screens/myspace/ViewersScreen';
 import DeleteAccountScreen from '@/screens/myspace/DeleteAccountScreen';
@@ -150,6 +151,7 @@ function MyspaceNavigator() {
       <MyspaceStack.Screen name="myspace/qr" component={QrScreen} options={fromBottom} />
       <MyspaceStack.Screen name="myspace/viewers" component={ViewersScreen} />
       <MyspaceStack.Screen name="myspace/delete" component={DeleteAccountScreen} />
+      <MyspaceStack.Screen name="myspace/verification" component={VerificationScreen} />
     </MyspaceStack.Navigator>
   );
 }

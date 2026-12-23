@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { MediaModule } from '../media/media.module';
 import { VerificationModule } from '../verification/verification.module';
 import { AdminController } from './admin.controller';
 import { AdminAuthGuard } from './admin-auth.guard';
@@ -14,7 +15,7 @@ import { AdminService } from './admin.service';
  * secret by accident.
  */
 @Module({
-  imports: [JwtModule.register({}), VerificationModule],
+  imports: [JwtModule.register({}), VerificationModule, MediaModule],
   controllers: [AdminController],
   providers: [AdminAuthGuard, AdminAuthService, AdminService],
 })

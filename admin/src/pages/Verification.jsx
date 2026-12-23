@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Badge, ErrorBox, LoadMore, PageHeader, ReasonDialog, ago, fmtDate, usePaged } from '../ui';
@@ -10,6 +10,7 @@ export function Verification() {
   const state = params.get('state') ?? 'PENDING';
   const list = usePaged((cursor) => api.verification({ state, cursor }), [state]);
   const [deciding, setDeciding] = useState(null);
+  const [reviewing, setReviewing] = useState(null);
 
   return (
     <>
@@ -31,8 +32,9 @@ export function Verification() {
         </div>
       </div>
       <div className="notice">
-        KYC selfies and ID documents aren't shown here: they stay in the separate KYC store. Until a
-        KYC vendor is connected, decide based on the account's history.
+        Open <strong>Review</strong> to compare the selfie with the user's profile photos, then
+        approve only if it is clearly the same person. Selfies stay in the separate KYC store, are
+        shown only while a request is pending, and every look is recorded in the audit log.
       </div>
       <ErrorBox error={list.error} />
       <div className="card flush">
@@ -47,48 +49,63 @@ export function Verification() {
           </thead>
           <tbody>
             {list.items.map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <Link to={`/users/${r.user.publicShortId}`} className="strong">
-                    {r.user.displayName || 'No name'}
-                  </Link>{' '}
-                  {r.user.suspended && <Badge tone="bad">suspended</Badge>}
-                  <div className="muted small">
-                    {r.user.username ? `@${r.user.username} · ` : ''}
-                    joined {ago(r.user.joinedAt)}
-                  </div>
-                </td>
-                <td>
-                  {fmtDate(r.createdAt)}
-                  <div className="muted small">{ago(r.createdAt)}</div>
-                </td>
-                <td>{r.provider}</td>
-                <td>
-                  {r.state === 'PENDING' ? (
-                    <div className="row">
-                      <button
-                        className="btn primary sm"
-                        onClick={() => setDeciding({ row: r, outcome: 'APPROVED' })}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="btn danger sm"
-                        onClick={() => setDeciding({ row: r, outcome: 'REJECTED' })}
-                      >
-                        Reject
-                      </button>
+              <Fragment key={r.id}>
+                <tr>
+                  <td>
+                    <Link to={`/users/${r.user.publicShortId}`} className="strong">
+                      {r.user.displayName || 'No name'}
+                    </Link>{' '}
+                    {r.user.suspended && <Badge tone="bad">suspended</Badge>}
+                    <div className="muted small">
+                      {r.user.username ? `@${r.user.username} · ` : ''}
+                      joined {ago(r.user.joinedAt)}
                     </div>
-                  ) : (
-                    <>
-                      <div className="small">
-                        {r.decidedBy} · {fmtDate(r.decidedAt)}
+                  </td>
+                  <td>
+                    {fmtDate(r.createdAt)}
+                    <div className="muted small">{ago(r.createdAt)}</div>
+                  </td>
+                  <td>{r.provider}</td>
+                  <td>
+                    {r.state === 'PENDING' ? (
+                      <div className="row">
+                        <button
+                          className="btn sm"
+                          onClick={() => setReviewing(reviewing === r.id ? null : r.id)}
+                        >
+                          {reviewing === r.id ? 'Hide' : 'Review'}
+                        </button>
+                        <button
+                          className="btn primary sm"
+                          onClick={() => setDeciding({ row: r, outcome: 'APPROVED' })}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          className="btn danger sm"
+                          onClick={() => setDeciding({ row: r, outcome: 'REJECTED' })}
+                        >
+                          Reject
+                        </button>
                       </div>
-                      {r.reason && <div className="muted small">{r.reason}</div>}
-                    </>
-                  )}
-                </td>
-              </tr>
+                    ) : (
+                      <>
+                        <div className="small">
+                          {r.decidedBy} · {fmtDate(r.decidedAt)}
+                        </div>
+                        {r.reason && <div className="muted small">{r.reason}</div>}
+                      </>
+                    )}
+                  </td>
+                </tr>
+                {reviewing === r.id && (
+                  <tr>
+                    <td colSpan={4}>
+                      <ReviewImages requestId={r.id} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -119,5 +136,62 @@ export function Verification() {
         />
       )}
     </>
+  );
+}
+
+const tile = {
+  width: 168,
+  height: 210,
+  objectFit: 'cover',
+  borderRadius: 10,
+  background: '#f1f1f1',
+  display: 'block',
+};
+
+/** Loads the review images only when opened, so the audit log records real looks. */
+function ReviewImages({ requestId }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.verificationImages(requestId).then(
+      (d) => live && setData(d),
+      (e) => live && setError(e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [requestId]);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <div className="muted small">Loading images…</div>;
+  return (
+    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', padding: '8px 0' }}>
+      <div>
+        <div className="small strong" style={{ marginBottom: 6 }}>
+          Selfie
+        </div>
+        {data.selfieUrl ? (
+          <img src={data.selfieUrl} alt="Verification selfie" style={tile} />
+        ) : (
+          <div className="muted small">No usable selfie on this request.</div>
+        )}
+      </div>
+      <div>
+        <div className="small strong" style={{ marginBottom: 6 }}>
+          Profile photos ({data.photoUrls.length})
+        </div>
+        {data.photoUrls.length ? (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {data.photoUrls.map((u, i) => (
+              <img key={i} src={u} alt={`Profile photo ${i + 1}`} style={tile} />
+            ))}
+          </div>
+        ) : (
+          <div className="muted small">
+            No profile photos, so there is nothing to compare the selfie with.
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

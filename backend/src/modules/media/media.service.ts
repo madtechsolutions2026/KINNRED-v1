@@ -303,6 +303,13 @@ export class MediaService {
   ): Promise<{ url: string; expiresInSeconds: number }> {
     const asset = await this.requireOwnedAsset(ownerId, assetId);
 
+    // KYC selfies are biometric data: no URL for them ever leaves on a
+    // user-facing endpoint, not even to their owner (CLAUDE.md §2.4). Only the
+    // admin review screen sees them.
+    if (asset.kind === MediaKind.KYC_DOCUMENT) {
+      throw new BadRequestException('Verification photos cannot be viewed');
+    }
+
     if (asset.status !== MediaStatus.READY) {
       throw new BadRequestException(
         `Asset is ${asset.status.toLowerCase()} and cannot be served yet`,

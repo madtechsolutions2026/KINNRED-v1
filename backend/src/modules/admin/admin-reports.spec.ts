@@ -12,7 +12,7 @@ function setup(report: any) {
     report: { findUnique: jest.fn().mockResolvedValue(report) },
     $transaction: jest.fn((fn: any) => fn(tx)),
   };
-  const svc = new AdminService(prisma, {} as any, {} as any);
+  const svc = new AdminService(prisma, {} as any, {} as any, {} as any);
   const suspend = jest
     .spyOn(svc, 'suspend')
     .mockResolvedValue({ suspended: true });
