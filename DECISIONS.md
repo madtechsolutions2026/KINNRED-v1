@@ -2395,3 +2395,13 @@ public launch.
 **Blocked list.** Myspace → Blocked people lists `GET /blocks` with Unblock; a chat block now offers Undo. Unblocking returns the pair to strangers (old pings stay gone).
 
 **Revisit when** posts need notifications for likes/comments, or video lands.
+
+## D-088 — One warm theme: the first version's terracotta palette returns (2026-12-23)
+
+**Decision.** The app goes back to the first (Lovable prototype) palette as its single theme: cream page `#FFF8F1`, near-white cards, sand hover, blush borders, brown text `#460B06`, orange-red brand `#F1300B`, amber accent `#F69300`, peach `#FFC076`, and one red `#FD1623` for likes and alerts. One brand gradient (`gradients.brand`, amber → orange-red) plus a pale and a vivid variant of the same family replace the four unrelated gradients that had crept in (including Instagram purple in the posts feed). Avatars are round everywhere.
+
+**Why.** The client asked for the old orange gradient theme, and a review found the app no longer followed one theme: four gradients, three reds, a pink-red brand that had drifted from the original orange-red, and ~60 colours hard-coded in screens. Palette key names (`rose`, `amber`…) were kept so screens did not need renaming; `rose` now holds the orange-red.
+
+**Contrast.** Body text 15.2:1, muted 5.9:1, hints 4.75:1 on cream; white on the brand button 4.1:1 (bold, large).
+
+**Revisit when** the client's "last design" font file arrives (fonts are unchanged here).

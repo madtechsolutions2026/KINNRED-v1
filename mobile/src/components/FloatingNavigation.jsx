@@ -3,7 +3,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandGradient } from './BrandGradient';
 import { AppText } from './AppText';
-import { fontFamily } from '@/theme/tokens';
+import { fontFamily, palette } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 export const APP_TABS = [
   { name: 'grid', label: 'Grid', icon: 'grid-outline' },
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    shadowColor: '#6A3B22',
+    shadowColor: palette.brown,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 16,

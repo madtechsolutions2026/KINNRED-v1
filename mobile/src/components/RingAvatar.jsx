@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { AppText } from './AppText';
 import { Img as Image } from './Img';
-import { palette } from '@/theme/tokens';
+import { gradients, palette } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
-const RING = [palette.amber, palette.rose, '#C13584'];
+const RING = gradients.brand;
 
 function initials(name) {
   if (!name) return '?';
@@ -42,7 +42,7 @@ export function RingAvatar({ uri, name, size = 36, ring = false, onPress }) {
       />
     ) : (
       <LinearGradient
-        colors={['#FFE9DF', '#F7D3C4']}
+        colors={gradients.soft}
         style={[styles.center, { width: inner, height: inner, borderRadius: inner / 2 }]}
       >
         <AppText style={[styles.initials, { fontSize: Math.max(11, inner * 0.36) }]}>
@@ -112,7 +112,7 @@ export function AvatarStack({ people, size = 20 }) {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  initials: { color: '#9A5B45', fontWeight: '700' },
+  initials: { color: palette.brownMuted, fontWeight: '700' },
   stack: { flexDirection: 'row', alignItems: 'center' },
   stackItem: { borderWidth: 2 },
 });

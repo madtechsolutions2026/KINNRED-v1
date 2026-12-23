@@ -16,7 +16,7 @@ import { useProfile } from '@/lib/profile';
 import LinearGradient from 'react-native-linear-gradient';
 import { onRealtime } from '@/lib/realtime';
 import { ApiError } from '@/lib/api';
-import { radius, spacing } from '@/theme/tokens';
+import { gradients, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
 export default function PublicProfileScreen() {
@@ -130,7 +130,7 @@ export default function PublicProfileScreen() {
             ) : (
               <View style={StyleSheet.absoluteFill}>
                 <LinearGradient
-                  colors={['#FFB07A', '#FF7A45', '#E8552F']}
+                  colors={gradients.vivid}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}

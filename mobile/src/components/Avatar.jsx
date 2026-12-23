@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Img as Image } from '@/components/Img';
 import LinearGradient from 'react-native-linear-gradient';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { radius, typeScale } from '@/theme/tokens';
+import { gradients, palette, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { AppText } from './AppText';
 
@@ -21,7 +21,8 @@ export function Avatar({ uri, name, size = 64, blurred = false, onPress, editabl
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [uri]);
-  const radiusValue = size >= 96 ? radius.xl : radius.lg;
+  // Round everywhere, to match the post and comment avatars (D-088).
+  const radiusValue = size / 2;
   const showImage = uri && !failed;
   const badgeSize = Math.max(22, Math.round(size * 0.3));
 
@@ -39,7 +40,7 @@ export function Avatar({ uri, name, size = 64, blurred = false, onPress, editabl
       ]}
     >
       {!showImage && (
-        <LinearGradient colors={['#FFE9DF', '#EFD8CE']} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={gradients.soft} style={StyleSheet.absoluteFill} />
       )}
       {showImage ? (
         <Image
@@ -51,7 +52,7 @@ export function Avatar({ uri, name, size = 64, blurred = false, onPress, editabl
           onError={() => setFailed(true)}
         />
       ) : (
-        <AppText style={[typeScale.headline, { color: '#9B5941', fontSize: size * 0.34 }]}>
+        <AppText style={[typeScale.headline, { color: palette.brownMuted, fontSize: size * 0.34 }]}>
           {initials(name)}
         </AppText>
       )}

@@ -16,10 +16,9 @@ import { AppText } from './AppText';
 import { AvatarStack, RingAvatar } from './RingAvatar';
 import { Img as Image } from './Img';
 import { ImpactFeedbackStyle, impactAsync } from '@/lib/haptics';
-import { spacing } from '@/theme/tokens';
+import { gradients, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
-const HEART = '#FF3040';
 const QUICK = ['❤️', '🙌', '🔥', '😍'];
 
 export function timeAgo(iso, long = false) {
@@ -203,7 +202,7 @@ export const CirclePostCard = memo(function CirclePostCard({
       ) : textCard ? (
         <GestureDetector gesture={doubleTap}>
           <LinearGradient
-            colors={['#FFB38A', '#FF6F8E', '#C86DD7']}
+            colors={gradients.vivid}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.textCard, { width, minHeight: width * 0.72 }]}
@@ -231,7 +230,7 @@ export const CirclePostCard = memo(function CirclePostCard({
             <Ionicons
               name={liked ? 'heart' : 'heart-outline'}
               size={28}
-              color={liked ? HEART : colors.text}
+              color={liked ? colors.heart : colors.text}
             />
           </Animated.View>
         </Pressable>

@@ -9,7 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { usePings } from '@/lib/pings';
 import { relativeTime } from '@/lib/format';
-import { radius, spacing } from '@/theme/tokens';
+import { palette, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
 export default function PingsInbox() {
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing[6],
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#EEE8E4',
+    borderColor: palette.blush,
     padding: 4,
     gap: 4,
   },

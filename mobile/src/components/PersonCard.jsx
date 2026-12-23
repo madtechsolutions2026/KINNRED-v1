@@ -4,7 +4,7 @@ import { Img as Image } from '@/components/Img';
 import LinearGradient from 'react-native-linear-gradient';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { AppText } from './AppText';
-import { fontFamily } from '@/theme/tokens';
+import { fontFamily, gradients, palette } from '@/theme/tokens';
 /**
  * Shown when a card has no picture to show: photos locked or missing and no
  * aesthetics. Warm brand gradient with soft rings, never a grey blur.
@@ -13,7 +13,7 @@ function KinnredPlaceholder({ initials }) {
   return (
     <View style={StyleSheet.absoluteFill}>
       <LinearGradient
-        colors={['#FFB07A', '#FF7A45', '#E8552F']}
+        colors={gradients.vivid}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -59,7 +59,7 @@ export const PersonCard = memo(function PersonCard({ person, onPress, width, isS
           width: width ?? '31%',
           transform: [{ scale: pressed ? 0.97 : 1 }],
           borderWidth: isSelf ? 2 : 0,
-          borderColor: '#FF6336',
+          borderColor: palette.rose,
         },
       ]}
     >
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FFA51F',
+    backgroundColor: palette.amber,
     borderWidth: 1,
     borderColor: '#FFFFFF',
   },
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 1,
   },
-  youText: { fontSize: 8, lineHeight: 11, color: '#C74B2D' },
+  youText: { fontSize: 8, lineHeight: 11, color: palette.roseDeep },
   placeholder: {
     position: 'absolute',
     top: 0,

@@ -7,57 +7,62 @@ import { palette } from './tokens';
  * vs dark stays consistent.
  */
 const darkColors = {
-  bg: palette.ink0,
-  bgElevated: palette.ink1,
-  surface: palette.ink2,
-  surfaceHover: palette.ink3,
-  border: palette.ink4,
-  borderStrong: palette.ink5,
+  // The first version's dark block: deep roasted brown, never cold grey.
+  bg: '#1A0B06',
+  bgElevated: '#22100A',
+  surface: '#30130A',
+  surfaceHover: '#442013',
+  border: '#513225',
+  borderStrong: '#6B4433',
 
-  text: palette.cloud0,
-  textMuted: palette.slate2,
-  textFaint: palette.slate0,
+  text: '#FCEFE5',
+  textMuted: '#C8AA96',
+  textFaint: '#9C7B6A',
   textOnBrand: palette.onBrand,
 
-  brand: palette.rose,
-  brandSoft: palette.roseSoft,
-  brandPressed: palette.roseDeep,
-  accent: palette.amber,
+  brand: '#FF6600',
+  brandSoft: '#442013',
+  brandPressed: palette.rose,
+  accent: '#FD9F07',
+  heart: '#FF5F41',
 
   success: palette.success,
-  danger: palette.danger,
+  danger: '#FF5F41',
   warning: palette.warning,
 
-  fieldBg: palette.ink2,
-  fieldBorder: palette.ink4,
-  fieldBorderFocused: palette.roseSoft,
+  fieldBg: '#30130A',
+  fieldBorder: '#513225',
+  fieldBorderFocused: '#FF5F41',
 };
 
 const lightColors = {
-  bg: '#FFFFFF',
-  bgElevated: '#FFFFFF',
-  surface: '#FAF8F6',
-  surfaceHover: palette.cloud2,
-  border: '#E8DED5',
-  borderStrong: palette.cloud4,
+  // Warm terracotta and sand (D-088): cream page, near-white cards, brown
+  // text, orange-red brand, amber accent, one red for likes.
+  bg: palette.cream,
+  bgElevated: palette.card,
+  surface: palette.card,
+  surfaceHover: palette.sand,
+  border: palette.blush,
+  borderStrong: '#EBC3AE',
 
-  text: '#302924',
-  textMuted: '#81746A',
-  textFaint: '#9A8A7F',
+  text: palette.brown,
+  textMuted: palette.brownMuted,
+  textFaint: palette.brownFaint,
   textOnBrand: palette.onBrand,
 
   brand: palette.rose,
-  brandSoft: '#FFF0E9',
+  brandSoft: palette.apricot,
   brandPressed: palette.roseDeep,
   accent: palette.amber,
+  heart: palette.heart,
 
-  success: '#1FA968',
-  danger: '#E0353A',
-  warning: '#C97C13',
+  success: '#1A9E57',
+  danger: '#E60023',
+  warning: '#9A5B00',
 
-  fieldBg: palette.cloud1,
-  fieldBorder: palette.cloud3,
-  fieldBorderFocused: palette.rose,
+  fieldBg: palette.card,
+  fieldBorder: palette.blush,
+  fieldBorderFocused: palette.heart,
 };
 
 const ThemeContext = createContext({

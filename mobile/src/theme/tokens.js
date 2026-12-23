@@ -30,12 +30,25 @@ export const palette = {
   slate1: '#8A8A95',
   slate2: '#A6A6B0',
 
-  // Brand — a warm rose for connection, with an amber companion for
-  // gradients and highlight moments.
-  rose: '#FF1A53',
-  roseSoft: '#FF8C71',
-  roseDeep: '#DE3F2A',
-  amber: '#FF7A00',
+  // Brand — the first version's warm terracotta family (the Lovable
+  // prototype, D-088). One orange-red, one amber, one peach; every gradient
+  // and accent in the app comes from these. Old key names are kept so
+  // screens did not need renaming: `rose` IS the orange-red now.
+  rose: '#F1300B', // primary orange-red
+  roseSoft: '#FFC076', // peach
+  roseDeep: '#C92507', // pressed orange-red
+  amber: '#F69300', // "live" amber
+  heart: '#FD1623', // the one red: likes, unread, active
+
+  // Warm neutrals for the light theme.
+  cream: '#FFF8F1', // page background
+  card: '#FFFEFB',
+  sand: '#FFEDDB',
+  apricot: '#FFE3C7',
+  blush: '#F5D7C7', // borders
+  brown: '#460B06', // text
+  brownMuted: '#885442',
+  brownFaint: '#946452',
 
   // Feedback.
   success: '#3DD68C',
@@ -44,6 +57,17 @@ export const palette = {
 
   // Fixed white/black for use on top of brand fills.
   onBrand: '#FFFFFF',
+};
+
+/**
+ * THE brand gradient (D-088): amber into orange-red. Buttons, profile rings,
+ * placeholders and text-post cards all use this one, so the app reads as one
+ * theme. `soft` is the same family, pale, for empty pictures.
+ */
+export const gradients = {
+  brand: ['#F69300', '#F1300B'],
+  vivid: ['#FFC076', '#F69300', '#F1300B'],
+  soft: ['#FFEDDB', '#FFD9B8'],
 };
 
 /** 4pt spacing scale. Use `spacing[n]`, not raw numbers. */
