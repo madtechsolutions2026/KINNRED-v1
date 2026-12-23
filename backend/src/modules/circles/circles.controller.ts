@@ -18,6 +18,7 @@ import { UpdateCircleDto } from './dto/update-circle.dto';
 import { BrowseCirclesDto } from './dto/browse-circles.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { CreatePostDto } from './dto/create-post.dto';
+import { CreatePostCommentDto } from './dto/post-comment.dto';
 import { SendCircleMessageDto } from './dto/send-circle-message.dto';
 import { CircleFeedQueryDto } from './dto/circle-feed-query.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -238,6 +239,78 @@ export class CirclesController {
     @Param('postId') postId: string,
   ) {
     return this.circles.deletePost(userId, shortId, postId);
+  }
+
+  // --- D-087: post photos, likes, comments -------------------------------
+
+  @Get(':shortId/posts/:postId')
+  @ApiOperation({ summary: 'One post, with photos, likes and comment count' })
+  getPost(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+  ) {
+    return this.circles.getPost(userId, shortId, postId);
+  }
+
+  @Post(':shortId/posts/:postId/like')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Like a post (members). Idempotent.' })
+  like(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+  ) {
+    return this.circles.likePost(userId, shortId, postId, true);
+  }
+
+  @Delete(':shortId/posts/:postId/like')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Remove your like' })
+  unlike(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+  ) {
+    return this.circles.likePost(userId, shortId, postId, false);
+  }
+
+  @Get(':shortId/posts/:postId/comments')
+  @ApiOperation({ summary: 'Comments, oldest first (members)' })
+  listComments(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+    @Query() query: CircleFeedQueryDto,
+  ) {
+    return this.circles.listComments(userId, shortId, postId, query);
+  }
+
+  @Post(':shortId/posts/:postId/comments')
+  @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Comment on a post (members)' })
+  addComment(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+    @Body() dto: CreatePostCommentDto,
+  ) {
+    return this.circles.addComment(userId, shortId, postId, dto);
+  }
+
+  @Delete(':shortId/posts/:postId/comments/:commentId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete a comment (its author or a circle admin)' })
+  deleteComment(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+    @Param('postId') postId: string,
+    @Param('commentId') commentId: string,
+  ) {
+    return this.circles.deleteComment(userId, shortId, postId, commentId);
   }
 
   // --- S9: group chat --------------------------------------------------

@@ -61,6 +61,8 @@ export class StorageService implements OnApplicationShutdown {
       // Aesthetics (D-085) share the media bucket and credentials; only KYC
       // documents need a separate bucket and identity (CLAUDE.md §2.4).
       [MediaKind.AESTHETIC]: mediaClient,
+      // Circle post photos (D-087): media bucket, `circles/` prefix.
+      [MediaKind.CIRCLE_POST]: mediaClient,
       [MediaKind.KYC_DOCUMENT]: new S3Client({
         ...shared,
         credentials: {
@@ -73,6 +75,7 @@ export class StorageService implements OnApplicationShutdown {
     this.buckets = {
       [MediaKind.PROFILE_PHOTO]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.AESTHETIC]: config.STORAGE_MEDIA_BUCKET,
+      [MediaKind.CIRCLE_POST]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.KYC_DOCUMENT]: config.STORAGE_KYC_BUCKET,
     };
   }

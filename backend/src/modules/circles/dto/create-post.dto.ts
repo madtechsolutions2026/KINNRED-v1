@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsISO8601, IsOptional, IsString, Length } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  Length,
+} from 'class-validator';
 
 /**
  * What an admin supplies to post in a circle.
@@ -14,13 +21,30 @@ import { IsISO8601, IsOptional, IsString, Length } from 'class-validator';
  * malformed one.
  */
 export class CreatePostDto {
-  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @ApiPropertyOptional({
+    maxLength: 2200,
+    description: 'Caption. May be empty when the post has photos.',
+  })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @IsOptional()
   @IsString()
-  @Length(1, 2000)
-  body!: string;
+  @Length(0, 2200)
+  body?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: 10,
+    description:
+      'Ids of READY media assets (kind CIRCLE_POST) uploaded through /media, in display order (D-087).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @Length(1, 64, { each: true })
+  imageIds?: string[];
 
   @ApiPropertyOptional({
     description:

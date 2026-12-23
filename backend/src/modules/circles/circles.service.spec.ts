@@ -196,6 +196,27 @@ function build(opts: {
       findMany: circlePostFindMany,
       findUnique: circlePostFindUnique,
       delete: circlePostDelete,
+      // createPost re-reads the row it just made (D-087).
+      findUniqueOrThrow: jest.fn(
+        () => circlePostCreate.mock.results.at(-1)?.value,
+      ),
+    },
+    circlePostImage: {
+      findMany: jest.fn().mockResolvedValue([]),
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    circlePostLike: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue([]),
+      upsert: jest.fn().mockResolvedValue({}),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: jest.fn().mockResolvedValue(1),
+    },
+    circlePostComment: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue(null),
+      create: jest.fn(),
+      delete: jest.fn().mockResolvedValue({}),
     },
     circleMessage: {
       create: circleMessageCreate,
@@ -238,6 +259,7 @@ function build(opts: {
       realtime,
       scheduling as never,
       { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
+      { presignRead: jest.fn(), delete: jest.fn() } as never,
     ),
     prisma,
     blocks,
@@ -957,6 +979,101 @@ describe('CirclesService', () => {
       const { service, realtime } = build({ postLookup: null });
       await service.firePostReminder('gone');
       expect(realtime.emitToUser).not.toHaveBeenCalled();
+    });
+  });
+
+  // D-087 — likes and comments on posts.
+  describe('post likes and comments', () => {
+    const member = {
+      id: 'm',
+      role: CircleMemberRole.MEMBER,
+      status: CircleMembershipStatus.ACTIVE,
+    };
+    const livePost = {
+      id: 'post-1',
+      circleId: 'circle-1',
+      authorId: ADMIN,
+      scheduledFor: null,
+    };
+    const comment = (id: string, authorId: string) => ({
+      id,
+      body: 'hi',
+      createdAt: new Date(),
+      authorId,
+      author: { publicShortId: id.toUpperCase(), profile: { displayName: id } },
+    });
+
+    it('does not let a non-member like a post', async () => {
+      const { service, prisma } = build({
+        circle: circleRow({ memberships: [] }),
+        postLookup: livePost,
+      });
+      await expect(
+        service.likePost(OUTSIDER, 'CIRCLE0001', 'post-1', true),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(
+        (prisma as unknown as { circlePostLike: { upsert: jest.Mock } })
+          .circlePostLike.upsert,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('lets a member like a post, idempotently, and returns the count', async () => {
+      const { service, prisma } = build({
+        circle: circleRow({ memberships: [member] }),
+        postLookup: livePost,
+      });
+      const res = await service.likePost('user-mira', 'CIRCLE0001', 'post-1', true);
+      expect(res).toEqual({ liked: true, likeCount: 1 });
+      const upsert = (prisma as unknown as { circlePostLike: { upsert: jest.Mock } })
+        .circlePostLike.upsert;
+      expect(upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { postId_userId: { postId: 'post-1', userId: 'user-mira' } },
+        }),
+      );
+    });
+
+    it('hides a post from another circle as not found', async () => {
+      const { service } = build({
+        circle: circleRow({ memberships: [member] }),
+        postLookup: { ...livePost, circleId: 'other-circle' },
+      });
+      await expect(
+        service.likePost('user-mira', 'CIRCLE0001', 'post-1', true),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('drops comments from people the viewer is blocked with', async () => {
+      const { service, prisma } = build({
+        circle: circleRow({ memberships: [member] }),
+        postLookup: livePost,
+        blockedWith: ['user-blocked'],
+      });
+      (
+        prisma as unknown as { circlePostComment: { findMany: jest.Mock } }
+      ).circlePostComment.findMany.mockResolvedValueOnce([
+        comment('c1', 'user-ok'),
+        comment('c2', 'user-blocked'),
+      ]);
+      const res = await service.listComments('user-mira', 'CIRCLE0001', 'post-1', {});
+      expect(res.comments.map((c) => c.id)).toEqual(['c1']);
+    });
+
+    it("refuses to let a member delete someone else's comment", async () => {
+      const { service, prisma } = build({
+        circle: circleRow({ memberships: [member] }),
+        postLookup: livePost,
+      });
+      (
+        prisma as unknown as { circlePostComment: { findUnique: jest.Mock } }
+      ).circlePostComment.findUnique.mockResolvedValueOnce({
+        id: 'c1',
+        postId: 'post-1',
+        authorId: 'user-someone-else',
+      });
+      await expect(
+        service.deleteComment('user-mira', 'CIRCLE0001', 'post-1', 'c1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CirclesController } from './circles.controller';
 import { CirclesService } from './circles.service';
 import { BlocksModule } from '../../common/blocks/blocks.module';
+import { MediaModule } from '../media/media.module';
 
 /**
  * S8 — Circles: structure and membership.
@@ -14,7 +15,7 @@ import { BlocksModule } from '../../common/blocks/blocks.module';
  * (DECISIONS.md D-058), so `category` is set synchronously from the request.
  */
 @Module({
-  imports: [BlocksModule],
+  imports: [BlocksModule, MediaModule],
   controllers: [CirclesController],
   providers: [CirclesService],
   exports: [CirclesService],

@@ -49,5 +49,8 @@ export const markThreadRead = (pingId) =>
 export const blockUser = (publicShortId) =>
   authedFetch('/blocks', { method: 'POST', body: { publicShortId } });
 
+/** [{ publicShortId, displayName, blockedAt }], newest first. */
+export const listBlocked = () => authedFetch('/blocks');
+
 export const unblockUser = (publicShortId) =>
   authedFetch(`/blocks/${publicShortId}`, { method: 'DELETE' });

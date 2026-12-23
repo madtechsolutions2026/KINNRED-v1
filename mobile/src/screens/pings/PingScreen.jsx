@@ -18,7 +18,7 @@ import { BackButton } from '@/components/BackButton';
 import { ReportSheet } from '@/components/ReportSheet';
 import { usePings } from '@/lib/pings';
 import { onRealtime } from '@/lib/realtime';
-import { blockUser, getThread, markThreadRead, sendMessage } from '@/lib/pings-api';
+import { blockUser, getThread, markThreadRead, sendMessage, unblockUser } from '@/lib/pings-api';
 import { ApiError } from '@/lib/api';
 import { relativeTime } from '@/lib/format';
 import { radius, spacing, typeScale } from '@/theme/tokens';
@@ -211,13 +211,10 @@ export default function ThreadScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counterpart, name]);
 
-  const onReportMessage = useCallback(
-    (message) => {
-      if (message.sentByMe) return;
-      setReportTarget({ type: 'MESSAGE', id: message.messageId, label: 'this message' });
-    },
-    [],
-  );
+  const onReportMessage = useCallback((message) => {
+    if (message.sentByMe) return;
+    setReportTarget({ type: 'MESSAGE', id: message.messageId, label: 'this message' });
+  }, []);
 
   const closeReport = useCallback(async () => {
     setReportTarget(null);
@@ -243,6 +240,21 @@ export default function ThreadScreen() {
               await blockUser(counterpart.publicShortId);
               await reloadPings();
               router.back();
+              Alert.alert(
+                `${name} is blocked`,
+                'You can unblock them anytime in Myspace → Blocked people.',
+                [
+                  {
+                    text: 'Undo',
+                    onPress: () => {
+                      unblockUser(counterpart.publicShortId)
+                        .then(() => reloadPings())
+                        .catch(() => {});
+                    },
+                  },
+                  { text: 'OK' },
+                ],
+              );
             } catch (e) {
               setError(e instanceof ApiError ? e.message : 'Couldn’t block.');
             }
@@ -328,9 +340,7 @@ export default function ThreadScreen() {
           <ActivityIndicator color={colors.textMuted} />
         </View>
       ) : (
-        <KeyboardAware
-          style={styles.flex}
-        >
+        <KeyboardAware style={styles.flex}>
           <FlatList
             style={styles.flex}
             keyboardShouldPersistTaps="handled"

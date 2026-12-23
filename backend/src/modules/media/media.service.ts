@@ -45,6 +45,11 @@ const DECLARABLE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_PROFILE_PHOTOS = 9;
 /** Aesthetics (D-085): a short, curated row, not a second gallery. */
 const MAX_AESTHETICS = 6;
+/**
+ * Circle post photos waiting to be attached to a post (D-087). Attached ones
+ * don't count; this only stops someone filling the bucket with loose uploads.
+ */
+const MAX_UNATTACHED_POST_PHOTOS = 30;
 
 @Injectable()
 export class MediaService {
@@ -79,6 +84,22 @@ export class MediaService {
       throw new BadRequestException(
         'contentType must be image/jpeg, image/png or image/webp',
       );
+    }
+
+    if (kind === MediaKind.CIRCLE_POST) {
+      const loose = await this.prisma.mediaAsset.count({
+        where: {
+          ownerId,
+          kind,
+          circlePostImage: null,
+          status: { in: [MediaStatus.PENDING, MediaStatus.READY, MediaStatus.PROCESSING] },
+        },
+      });
+      if (loose >= MAX_UNATTACHED_POST_PHOTOS) {
+        throw new BadRequestException(
+          'Too many photos waiting to be posted. Publish or discard a post first.',
+        );
+      }
     }
 
     if (kind === MediaKind.PROFILE_PHOTO || kind === MediaKind.AESTHETIC) {
@@ -468,7 +489,13 @@ export class MediaService {
     assetId: string,
   ): string {
     const prefix =
-      kind === MediaKind.KYC_DOCUMENT ? 'kyc' : kind === MediaKind.AESTHETIC ? 'aesthetics' : 'photos';
+      kind === MediaKind.KYC_DOCUMENT
+        ? 'kyc'
+        : kind === MediaKind.AESTHETIC
+          ? 'aesthetics'
+          : kind === MediaKind.CIRCLE_POST
+            ? 'circles'
+            : 'photos';
     return `${prefix}/${ownerId}/${assetId}.jpg`;
   }
 

@@ -15,12 +15,16 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { BackButton } from '@/components/BackButton';
 import { CirclePostComposer } from '@/components/CirclePostComposer';
+import { CirclePostCard } from '@/components/CirclePostCard';
+import { PostCommentsSheet } from '@/components/PostCommentsSheet';
 import { ReportSheet } from '@/components/ReportSheet';
 import { useCircles } from '@/lib/circles';
 import { onRealtime } from '@/lib/realtime';
 import {
   getCircle,
   getPosts,
+  getPost,
+  likePost,
   deletePost,
   joinCircle,
   requestToJoin,
@@ -43,6 +47,7 @@ export default function CircleDetailScreen() {
   const [circle, setCircle] = useState(null);
   const [posts, setPosts] = useState([]);
   const [reportTarget, setReportTarget] = useState(null);
+  const [commentsFor, setCommentsFor] = useState(null);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -70,8 +75,8 @@ export default function CircleDetailScreen() {
         e instanceof ApiError && e.status === 404
           ? 'This circle isn’t available.'
           : e instanceof ApiError
-            ? e.message
-            : 'Couldn’t load the circle.',
+          ? e.message
+          : 'Couldn’t load the circle.',
       );
     } finally {
       setLoading(false);
@@ -88,7 +93,13 @@ export default function CircleDetailScreen() {
     if (!shortId) return;
     const off = onRealtime('circle:post:new', (e) => {
       if (e.circle.publicShortId !== shortId) return;
-      setPosts((cur) => (cur.some((p) => p.id === e.post.id) ? cur : [e.post, ...cur]));
+      // The live event carries the post without photo links: fetch the full
+      // post (photos, likes, comments) and fall back to the event's copy.
+      getPost(shortId, e.post.id)
+        .catch(() => e.post)
+        .then((full) =>
+          setPosts((cur) => (cur.some((p) => p.id === full.id) ? cur : [full, ...cur])),
+        );
       markSeen(shortId);
     });
     return off;
@@ -117,10 +128,10 @@ export default function CircleDetailScreen() {
       circle.viewer.membershipStatus === 'INVITED'
         ? 'Decline invite?'
         : circle.viewer.membershipStatus === 'PENDING'
-          ? 'Withdraw request?'
-          : dissolves
-            ? 'Leave and dissolve circle?'
-            : `Leave ${circle.name}?`,
+        ? 'Withdraw request?'
+        : dissolves
+        ? 'Leave and dissolve circle?'
+        : `Leave ${circle.name}?`,
       dissolves ? 'You’re the only member — leaving deletes the circle.' : undefined,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -150,6 +161,54 @@ export default function CircleDetailScreen() {
       setCursor(null);
     }
   }, [shortId, cursor]);
+
+  const onToggleLike = useCallback(
+    async (post, like) => {
+      const res = await likePost(shortId, post.id, like);
+      setPosts((cur) =>
+        cur.map((p) =>
+          p.id === post.id ? { ...p, likedByMe: like, likeCount: res.likeCount } : p,
+        ),
+      );
+      return res;
+    },
+    [shortId],
+  );
+
+  const openPostMenu = useCallback(
+    (post) => {
+      const canDelete = post.mine || circle?.viewer?.isAdmin;
+      const buttons = [];
+      if (!post.mine) {
+        buttons.push({
+          text: 'Report post',
+          onPress: () => setReportTarget({ type: 'CIRCLE_POST', id: post.id, label: 'this post' }),
+        });
+      }
+      if (canDelete) {
+        buttons.push({
+          text: 'Delete post',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('Delete this post?', 'Its photos, likes and comments are removed too.', [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: () =>
+                  void act(async () => {
+                    await deletePost(shortId, post.id);
+                    setPosts((cur) => cur.filter((p) => p.id !== post.id));
+                  }),
+              },
+            ]),
+        });
+      }
+      buttons.push({ text: 'Cancel', style: 'cancel' });
+      Alert.alert('Post', undefined, buttons);
+    },
+    [act, shortId, circle?.viewer?.isAdmin],
+  );
 
   if (loading && !circle) {
     return (
@@ -321,22 +380,23 @@ export default function CircleDetailScreen() {
           ) : null
         }
         renderItem={({ item }) => (
-          <PostRow
+          <CirclePostCard
             post={item}
-            canDelete={item.mine || circle.viewer.isAdmin}
-            onReport={
-              item.mine
-                ? undefined
-                : () => setReportTarget({ type: 'CIRCLE_POST', id: item.id, label: 'this post' })
-            }
-            onDelete={() =>
-              void act(async () => {
-                await deletePost(circle.publicShortId, item.id);
-                setPosts((cur) => cur.filter((p) => p.id !== item.id));
-              })
-            }
+            onToggleLike={onToggleLike}
+            onOpenComments={setCommentsFor}
+            onMenu={openPostMenu}
           />
         )}
+      />
+
+      <PostCommentsSheet
+        visible={!!commentsFor}
+        circleShortId={circle.publicShortId}
+        post={commentsFor}
+        onClose={() => setCommentsFor(null)}
+        onCountChange={(postId, n) =>
+          setPosts((cur) => cur.map((p) => (p.id === postId ? { ...p, commentCount: n } : p)))
+        }
       />
 
       <ReportSheet
@@ -399,43 +459,6 @@ function MemberAction({ icon, label, onPress, disabled }) {
         {label}
       </AppText>
     </Pressable>
-  );
-}
-
-function PostRow({ post, canDelete, onDelete, onReport }) {
-  const { colors } = useTheme();
-  const scheduled = post.scheduledFor && new Date(post.scheduledFor) > new Date();
-  return (
-    <View style={[styles.post, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.postHead}>
-        <AppText variant="subhead" numberOfLines={1} style={styles.postAuthor}>
-          {post.author.displayName ?? `@${post.author.publicShortId}`}
-        </AppText>
-        {scheduled ? (
-          <View style={styles.schedBadge}>
-            <Ionicons name="time-outline" size={11} color={colors.warning} />
-            <AppText variant="caption" color="warning">
-              {relativeTime(post.scheduledFor)}
-            </AppText>
-          </View>
-        ) : (
-          <AppText variant="caption" color="textFaint">
-            {relativeTime(post.createdAt)}
-          </AppText>
-        )}
-        {onReport ? (
-          <Pressable onPress={onReport} hitSlop={8} accessibilityLabel="Report post">
-            <Ionicons name="flag-outline" size={15} color={colors.textFaint} />
-          </Pressable>
-        ) : null}
-        {canDelete ? (
-          <Pressable onPress={onDelete} hitSlop={8}>
-            <Ionicons name="trash-outline" size={15} color={colors.textFaint} />
-          </Pressable>
-        ) : null}
-      </View>
-      <AppText variant="body">{post.body}</AppText>
-    </View>
   );
 }
 

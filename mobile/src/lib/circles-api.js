@@ -108,6 +108,25 @@ export const deletePost = (shortId, postId) =>
     method: 'DELETE',
   });
 
+/** One post with photos, likes and comment count (D-087). */
+export const getPost = (shortId, postId) => authedFetch(`/circles/${shortId}/posts/${postId}`);
+
+export const likePost = (shortId, postId, like) =>
+  authedFetch(`/circles/${shortId}/posts/${postId}/like`, { method: like ? 'POST' : 'DELETE' });
+
+export function getComments(shortId, postId, opts = {}) {
+  const qs = new URLSearchParams();
+  if (opts.cursor) qs.set('cursor', opts.cursor);
+  const q = qs.toString();
+  return authedFetch(`/circles/${shortId}/posts/${postId}/comments${q ? `?${q}` : ''}`);
+}
+
+export const addComment = (shortId, postId, body) =>
+  authedFetch(`/circles/${shortId}/posts/${postId}/comments`, { method: 'POST', body: { body } });
+
+export const deleteComment = (shortId, postId, commentId) =>
+  authedFetch(`/circles/${shortId}/posts/${postId}/comments/${commentId}`, { method: 'DELETE' });
+
 // --- group chat ---
 
 export function getCircleMessages(shortId, opts = {}) {

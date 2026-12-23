@@ -2383,3 +2383,15 @@ public launch.
 **Native change.** The installed APK did not declare `CAMERA`, so the picker's runtime request was refused; the permission was added and `versionName` bumped to 1.1.1 so OTA bundles that use the camera only reach installs that have it.
 
 **Revisit when** a liveness/face-match vendor is chosen (CLAUDE.md §6): it plugs in behind `KycProvider` and the manual queue becomes the fallback.
+
+## D-087 — Circle posts become Instagram-style: photos, likes, comments (2026-12-23)
+
+**Decision.** A circle post can carry up to 10 photos (new `MediaKind.CIRCLE_POST`, media bucket, `circles/` prefix, uploaded through the normal presigned pipeline and validated by the worker) plus a caption, which may now be empty when there are photos. Members can like (composite-key row, so idempotent) and comment (1–500 chars). Only circle admins post, as before. Comment authors and circle admins can delete comments; deleting a post deletes its photo objects and asset rows.
+
+**Safety.** Every like/comment read and write re-checks ACTIVE membership and the post's circle. A post by someone the viewer is blocked with is "not found", and comments from blocked people are dropped on read and left out of the comment count (CLAUDE.md 2.5). Post photos are not profile photos, so they are not photo-locked; they are served only to members, as ≤5-minute presigned URLs. A user may hold at most 30 unattached post photos, so loose uploads cannot fill the bucket.
+
+**Video** is deliberately not in this slice: playback needs a native player (new APK) and the worker has no video validation. Planned for the next native release.
+
+**Blocked list.** Myspace → Blocked people lists `GET /blocks` with Unblock; a chat block now offers Undo. Unblocking returns the pair to strangers (old pings stay gone).
+
+**Revisit when** posts need notifications for likes/comments, or video lands.

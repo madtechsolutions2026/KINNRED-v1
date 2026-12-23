@@ -322,11 +322,41 @@ export default function MyspaceScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Pressable>
 
+        <Pressable
+          onPress={() => router.push('/myspace/blocked')}
+          style={({ pressed }) => [
+            styles.linkRow,
+            styles.verifyRow,
+            {
+              backgroundColor: pressed ? colors.surfaceHover : colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Ionicons name="ban-outline" size={20} color={colors.textMuted} />
+          <AppText variant="bodyStrong" style={styles.linkLabel}>
+            Blocked people
+          </AppText>
+          <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+        </Pressable>
+
         <Section title="Help & legal">
           <View>
-            <LinkRow icon="people-outline" label="Community guidelines" onPress={() => openUrl(LEGAL_URLS.guidelines)} />
-            <LinkRow icon="document-text-outline" label="Terms of service" onPress={() => openUrl(LEGAL_URLS.terms)} />
-            <LinkRow icon="lock-closed-outline" label="Privacy policy" onPress={() => openUrl(LEGAL_URLS.privacy)} />
+            <LinkRow
+              icon="people-outline"
+              label="Community guidelines"
+              onPress={() => openUrl(LEGAL_URLS.guidelines)}
+            />
+            <LinkRow
+              icon="document-text-outline"
+              label="Terms of service"
+              onPress={() => openUrl(LEGAL_URLS.terms)}
+            />
+            <LinkRow
+              icon="lock-closed-outline"
+              label="Privacy policy"
+              onPress={() => openUrl(LEGAL_URLS.privacy)}
+            />
             <LinkRow
               icon="mail-outline"
               label="Contact support"
@@ -455,7 +485,12 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[6] },
   stripImg: { flex: 1, aspectRatio: 1, borderRadius: radius.md },
   aestheticTile: { width: '23%', aspectRatio: 1, borderRadius: radius.md },
-  aestheticAdd: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed' },
+  aestheticAdd: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
   section: { marginTop: spacing[8], gap: spacing[4] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
   card: {

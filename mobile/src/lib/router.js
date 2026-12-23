@@ -52,6 +52,7 @@ const ROUTES = [
   ['/myspace/viewers', ['Main', 'myspace', 'myspace/viewers']],
   ['/myspace/delete', ['Main', 'myspace', 'myspace/delete']],
   ['/myspace/verification', ['Main', 'myspace', 'myspace/verification']],
+  ['/myspace/blocked', ['Main', 'myspace', 'myspace/blocked']],
 ];
 
 function splitPath(path) {

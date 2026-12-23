@@ -148,6 +148,9 @@ model User {
   circlePosts    CirclePost[]
   circleMessages CircleMessage[]
 
+  circlePostLikes    CirclePostLike[]
+  circlePostComments CirclePostComment[]
+
   /// Set by a platform admin (D-077). A suspended user cannot sign in or
   /// refresh, is hidden from the Grid, and receives no push. Null = active.
   /// Never settable from a user-facing request body.
@@ -263,6 +266,10 @@ model RefreshToken {
 enum MediaKind {
   PROFILE_PHOTO
   KYC_DOCUMENT
+  /// Photos attached to a circle post (D-087). Media bucket, `circles/`
+  /// prefix. Readable by whoever can read the post, never photo-locked: they
+  /// are content the circle's admin chose to share, not profile photos.
+  CIRCLE_POST
   /// "What you like" pictures — travel, food, pets, places (D-085). Never face
   /// photos, so never photo-locked: shown in place of locked or missing photos.
   /// Hidden only across a block, like everything else. Media bucket, own prefix.
@@ -304,6 +311,9 @@ model MediaAsset {
   /// briefly present at this key, but is unreachable because read URLs are
   /// only ever issued for READY assets.
   storageKey String @map("storage_key")
+
+  /// Set when this asset is attached to a circle post (kind CIRCLE_POST).
+  circlePostImage CirclePostImage?
 
   /// Pre-generated blurred derivative, used when the viewer is not permitted
   /// to see the real photo (CLAUDE.md 2.1). Produced once at upload time -
@@ -968,6 +978,10 @@ model CirclePost {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  images   CirclePostImage[]
+  likes    CirclePostLike[]
+  comments CirclePostComment[]
+
   /// Drives the circle feed: "visible posts for this circle, newest first".
   /// scheduledFor is in the sort so the visibility filter is index-supported.
   @@index([circleId, scheduledFor, createdAt])
@@ -1226,4 +1240,58 @@ model Report {
   @@index([targetUserId])
   @@index([reporterId, targetType, targetId])
   @@map("reports")
+}
+
+/// A photo on a circle post, in display order (D-087). The asset row owns the
+/// storage object; deleting the post deletes the assets and their objects.
+model CirclePostImage {
+  id String @id @default(cuid())
+
+  postId String     @map("post_id")
+  post   CirclePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  /// Unique: one asset can never be attached to two posts.
+  assetId String     @unique @map("asset_id")
+  asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  position Int
+
+  @@index([postId, position])
+  @@map("circle_post_images")
+}
+
+/// One member's like on a circle post. The composite key makes a like
+/// idempotent: liking twice is still one like.
+model CirclePostLike {
+  postId String     @map("post_id")
+  post   CirclePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("circle_post_likes")
+}
+
+/// A comment on a circle post. Hidden on read from anyone blocked with its
+/// author (CLAUDE.md 2.5); deletable by its author or a circle admin.
+model CirclePostComment {
+  id String @id @default(cuid())
+
+  postId String     @map("post_id")
+  post   CirclePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  authorId String @map("author_id")
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  body String
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+  @@map("circle_post_comments")
 }

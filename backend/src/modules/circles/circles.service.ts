@@ -12,6 +12,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BlocksService } from '../../common/blocks/blocks.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StorageService } from '../media/storage/storage.service';
 import { APP_CONFIG } from '../../config/config.module';
 import { generatePublicShortId } from '../../common/ids/public-short-id';
 import {
@@ -25,6 +26,8 @@ import {
   CircleMemberRole,
   CircleMembershipStatus,
   CircleTier,
+  MediaKind,
+  MediaStatus,
 } from '../../generated/prisma/enums';
 import type { AppConfig } from '../../config/env.schema';
 import type { CreateCircleDto } from './dto/create-circle.dto';
@@ -32,6 +35,7 @@ import type { UpdateCircleDto } from './dto/update-circle.dto';
 import type { BrowseCirclesDto } from './dto/browse-circles.dto';
 import type { CreatePostDto } from './dto/create-post.dto';
 import type { CircleFeedQueryDto } from './dto/circle-feed-query.dto';
+import type { CreatePostCommentDto } from './dto/post-comment.dto';
 
 /**
  * Delayed-job names on the SCHEDULING queue (S9). Both are one-shot jobs the
@@ -114,6 +118,7 @@ export class CirclesService {
     @Inject(REALTIME) private readonly realtime: Realtime,
     @InjectQueue(QUEUES.SCHEDULING) private readonly scheduling: Queue,
     private readonly notifications: NotificationsService,
+    private readonly storage: StorageService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -727,15 +732,37 @@ export class CirclesService {
       'reminderAt',
     );
 
-    const post = await this.prisma.circlePost.create({
-      data: {
-        circleId: circle.id,
-        authorId: userId,
-        body: dto.body,
-        scheduledFor,
-        reminderAt,
-      },
-      select: this.POST_SELECT,
+    const imageIds = [...new Set(dto.imageIds ?? [])];
+    const body = dto.body ?? '';
+    if (!body && imageIds.length === 0) {
+      throw new BadRequestException('Add a caption or at least one photo.');
+    }
+    await this.assertPostImages(userId, imageIds);
+
+    const post = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.circlePost.create({
+        data: {
+          circleId: circle.id,
+          authorId: userId,
+          body,
+          scheduledFor,
+          reminderAt,
+        },
+        select: { id: true },
+      });
+      if (imageIds.length) {
+        await tx.circlePostImage.createMany({
+          data: imageIds.map((assetId, position) => ({
+            postId: created.id,
+            assetId,
+            position,
+          })),
+        });
+      }
+      return tx.circlePost.findUniqueOrThrow({
+        where: { id: created.id },
+        select: this.POST_SELECT,
+      });
     });
 
     const isScheduled = scheduledFor !== null && scheduledFor.getTime() > now;
@@ -776,7 +803,8 @@ export class CirclesService {
         `${isScheduled ? ' (scheduled)' : ''}`,
     );
 
-    return this.shapePost(post, userId);
+    const [shaped] = await this.enrichPosts([post], userId);
+    return shaped;
   }
 
   /**
@@ -827,10 +855,281 @@ export class CirclesService {
     const page = hasMore ? visible.slice(0, take) : visible;
 
     return {
-      posts: page.map((p) => this.shapePost(p, userId)),
+      posts: await this.enrichPosts(page, userId),
       nextCursor: hasMore ? rows[Math.min(take, rows.length) - 1].id : null,
     };
   }
+
+  // -------------------------------------------------------------------------
+  // D-087 — post photos, likes and comments
+  // -------------------------------------------------------------------------
+
+  /**
+   * Photos must be the poster's own READY uploads of kind CIRCLE_POST that are
+   * not on another post. 404 for someone else's asset, as everywhere in media.
+   */
+  private async assertPostImages(userId: string, ids: string[]) {
+    if (!ids.length) return;
+    const assets = await this.prisma.mediaAsset.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        ownerId: true,
+        kind: true,
+        status: true,
+        circlePostImage: { select: { id: true } },
+      },
+    });
+    for (const id of ids) {
+      const a = assets.find((x) => x.id === id);
+      if (!a || a.ownerId !== userId) throw new NotFoundException('Photo not found');
+      if (a.kind !== MediaKind.CIRCLE_POST) {
+        throw new BadRequestException('Photos must be uploaded as CIRCLE_POST');
+      }
+      if (a.status !== MediaStatus.READY) {
+        throw new BadRequestException(
+          'A photo is still processing. Try again in a moment.',
+        );
+      }
+      if (a.circlePostImage) {
+        throw new BadRequestException('A photo is already on another post');
+      }
+    }
+  }
+
+  /**
+   * Adds photos (short-lived URLs), like and comment counts, and whether the
+   * viewer liked each post. Comment counts leave out people the viewer is
+   * blocked with, matching what the comment list shows them.
+   */
+  private async enrichPosts(posts: PostRow[], viewerId: string) {
+    if (!posts.length) return [];
+    const ids = posts.map((p) => p.id);
+    const [images, likeCounts, mine, comments] = await Promise.all([
+      this.prisma.circlePostImage.findMany({
+        where: { postId: { in: ids } },
+        orderBy: [{ postId: 'asc' }, { position: 'asc' }],
+        select: {
+          postId: true,
+          asset: {
+            select: { id: true, storageKey: true, width: true, height: true },
+          },
+        },
+      }),
+      this.prisma.circlePostLike.groupBy({
+        by: ['postId'],
+        where: { postId: { in: ids } },
+        _count: { _all: true },
+      }),
+      this.prisma.circlePostLike.findMany({
+        where: { postId: { in: ids }, userId: viewerId },
+        select: { postId: true },
+      }),
+      this.prisma.circlePostComment.findMany({
+        where: { postId: { in: ids } },
+        select: { postId: true, authorId: true },
+      }),
+    ]);
+    const blocked = await this.blocks.blockedIdsAmong(viewerId, [
+      ...new Set(comments.map((c) => c.authorId)),
+    ]);
+    const urls = await Promise.all(
+      images.map((i) =>
+        this.storage.presignRead(MediaKind.CIRCLE_POST, i.asset.storageKey),
+      ),
+    );
+    const liked = new Set(mine.map((m) => m.postId));
+    return posts.map((p) => ({
+      ...this.shapePost(p, viewerId),
+      images: images
+        .map((img, i) => ({ img, url: urls[i] }))
+        .filter((x) => x.img.postId === p.id)
+        .map(({ img, url }) => ({
+          id: img.asset.id,
+          url,
+          width: img.asset.width,
+          height: img.asset.height,
+        })),
+      likeCount: likeCounts.find((l) => l.postId === p.id)?._count._all ?? 0,
+      likedByMe: liked.has(p.id),
+      commentCount: comments.filter(
+        (c) => c.postId === p.id && !blocked.has(c.authorId),
+      ).length,
+    }));
+  }
+
+  /** One post as the feed shows it, e.g. right after creating it. */
+  async getPost(userId: string, shortId: string, postId: string) {
+    const { post } = await this.loadPostForMember(userId, shortId, postId);
+    const row = await this.prisma.circlePost.findUniqueOrThrow({
+      where: { id: post.id },
+      select: this.POST_SELECT,
+    });
+    const [shaped] = await this.enrichPosts([row], userId);
+    return shaped;
+  }
+
+  /** A post in this circle that the viewer, an ACTIVE member, may see. */
+  private async loadPostForMember(
+    userId: string,
+    shortId: string,
+    postId: string,
+  ) {
+    const { circle, membership } = await this.loadForViewer(userId, shortId);
+    this.assertActiveMember(membership);
+    const post = await this.prisma.circlePost.findUnique({
+      where: { id: postId },
+      select: { id: true, circleId: true, authorId: true, scheduledFor: true },
+    });
+    const isAdmin = membership?.role === CircleMemberRole.ADMIN;
+    if (
+      !post ||
+      post.circleId !== circle.id ||
+      (!isAdmin &&
+        post.scheduledFor !== null &&
+        post.scheduledFor.getTime() > Date.now())
+    ) {
+      throw new NotFoundException('Post not found');
+    }
+    // A post by someone the viewer is blocked with is "not found" for them.
+    const blocked = await this.blocks.blockedIdsAmong(userId, [post.authorId]);
+    if (blocked.has(post.authorId)) throw new NotFoundException('Post not found');
+    return { circle, post, isAdmin };
+  }
+
+  async likePost(
+    userId: string,
+    shortId: string,
+    postId: string,
+    like: boolean,
+  ) {
+    const { post } = await this.loadPostForMember(userId, shortId, postId);
+    if (like) {
+      await this.prisma.circlePostLike.upsert({
+        where: { postId_userId: { postId: post.id, userId } },
+        create: { postId: post.id, userId },
+        update: {},
+      });
+    } else {
+      await this.prisma.circlePostLike.deleteMany({
+        where: { postId: post.id, userId },
+      });
+    }
+    const likeCount = await this.prisma.circlePostLike.count({
+      where: { postId: post.id },
+    });
+    return { liked: like, likeCount };
+  }
+
+  /** Oldest first, so a thread reads top to bottom. Blocked authors dropped. */
+  async listComments(
+    userId: string,
+    shortId: string,
+    postId: string,
+    dto: CircleFeedQueryDto,
+  ) {
+    const { post, isAdmin } = await this.loadPostForMember(
+      userId,
+      shortId,
+      postId,
+    );
+    const take = Math.min(Math.max(dto.limit ?? 50, 1), 50);
+    const rows = await this.prisma.circlePostComment.findMany({
+      where: { postId: post.id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: take + 1,
+      ...(dto.cursor ? { cursor: { id: dto.cursor }, skip: 1 } : {}),
+      select: this.COMMENT_SELECT,
+    });
+    const blocked = await this.blocks.blockedIdsAmong(
+      userId,
+      rows.map((r) => r.authorId),
+    );
+    const hasMore = rows.length > take;
+    const page = (hasMore ? rows.slice(0, take) : rows).filter(
+      (r) => !blocked.has(r.authorId),
+    );
+    return {
+      comments: page.map((c) => this.shapeComment(c, userId, isAdmin)),
+      nextCursor: hasMore ? rows[take - 1].id : null,
+    };
+  }
+
+  async addComment(
+    userId: string,
+    shortId: string,
+    postId: string,
+    dto: CreatePostCommentDto,
+  ) {
+    const { post, isAdmin } = await this.loadPostForMember(
+      userId,
+      shortId,
+      postId,
+    );
+    const row = await this.prisma.circlePostComment.create({
+      data: { postId: post.id, authorId: userId, body: dto.body },
+      select: this.COMMENT_SELECT,
+    });
+    return this.shapeComment(row, userId, isAdmin);
+  }
+
+  /** Its author, or a circle admin, may delete a comment. */
+  async deleteComment(
+    userId: string,
+    shortId: string,
+    postId: string,
+    commentId: string,
+  ) {
+    const { post, isAdmin } = await this.loadPostForMember(
+      userId,
+      shortId,
+      postId,
+    );
+    const c = await this.prisma.circlePostComment.findUnique({
+      where: { id: commentId },
+      select: { id: true, postId: true, authorId: true },
+    });
+    if (!c || c.postId !== post.id) {
+      throw new NotFoundException('Comment not found');
+    }
+    if (c.authorId !== userId && !isAdmin) {
+      throw new ForbiddenException('You can only delete your own comments.');
+    }
+    await this.prisma.circlePostComment.delete({ where: { id: c.id } });
+    return { deleted: true };
+  }
+
+  private readonly COMMENT_SELECT = {
+    id: true,
+    body: true,
+    createdAt: true,
+    authorId: true,
+    author: {
+      select: {
+        publicShortId: true,
+        profile: { select: { displayName: true } },
+      },
+    },
+  } satisfies Prisma.CirclePostCommentSelect;
+
+  private shapeComment(
+    c: CommentRow,
+    viewerId: string,
+    viewerIsAdmin: boolean,
+  ) {
+    return {
+      id: c.id,
+      body: c.body,
+      createdAt: c.createdAt,
+      author: {
+        publicShortId: c.author.publicShortId,
+        displayName: c.author.profile?.displayName ?? null,
+      },
+      mine: c.authorId === viewerId,
+      canDelete: c.authorId === viewerId || viewerIsAdmin,
+    };
+  }
+
 
   /** Author or an ACTIVE admin deletes a post. Also cancels its pending jobs. */
   async deletePost(userId: string, shortId: string, postId: string) {
@@ -850,7 +1149,24 @@ export class CirclesService {
       await this.assertAdmin(circle.id, userId);
     }
 
+    const images = await this.prisma.circlePostImage.findMany({
+      where: { postId: post.id },
+      select: { asset: { select: { id: true, storageKey: true } } },
+    });
+
     await this.prisma.circlePost.delete({ where: { id: post.id } });
+
+    // The photos go with the post: objects first (best effort), then rows.
+    if (images.length) {
+      await Promise.allSettled(
+        images.map((i) =>
+          this.storage.delete(MediaKind.CIRCLE_POST, i.asset.storageKey),
+        ),
+      );
+      await this.prisma.mediaAsset.deleteMany({
+        where: { id: { in: images.map((i) => i.asset.id) } },
+      });
+    }
 
     // Best effort: the jobs also no-op on a missing post, so a lost race here
     // is harmless (D-066). Never let a queue hiccup fail the delete.
@@ -1372,6 +1688,22 @@ type MessageRow = Prisma.CircleMessageGetPayload<{
     sentAt: true;
     senderId: true;
     sender: {
+      select: {
+        publicShortId: true;
+        profile: { select: { displayName: true } };
+      };
+    };
+  };
+}>;
+
+/** Row shape from COMMENT_SELECT. */
+type CommentRow = Prisma.CirclePostCommentGetPayload<{
+  select: {
+    id: true;
+    body: true;
+    createdAt: true;
+    authorId: true;
+    author: {
       select: {
         publicShortId: true;
         profile: { select: { displayName: true } };
