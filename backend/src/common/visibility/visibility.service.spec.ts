@@ -247,6 +247,29 @@ describe('VisibilityService', () => {
       expect(decision.access).toBe(PhotoAccess.LOCKED);
     });
 
+    it('hides aesthetics across a block, either direction (D-085)', async () => {
+      const { service } = serviceWith({
+        targets: [{ id: OWNER, photosLocked: false }],
+        blocked: [OWNER],
+      });
+
+      const decision = await service.resolveOne(VIEWER, OWNER);
+
+      expect(decision.aestheticsVisible).toBe(false);
+    });
+
+    it('shows aesthetics while photos stay locked (D-085)', async () => {
+      // Aesthetics are not face photos: the lock hides photos, not them.
+      const { service } = serviceWith({
+        targets: [{ id: OWNER, photosLocked: true }],
+      });
+
+      const decision = await service.resolveOne(VIEWER, OWNER);
+
+      expect(decision.access).not.toBe(PhotoAccess.UNLOCKED);
+      expect(decision.aestheticsVisible).toBe(true);
+    });
+
     it('returns LOCKED rather than BLURRED on a block', async () => {
       // A blurred photo still confirms a person and shows their outline. For a
       // pair that asked not to see each other, nothing is the correct amount.

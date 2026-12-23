@@ -8,12 +8,33 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useProfile } from '@/lib/profile';
-import { deletePhoto, listOwnPhotos, uploadProfilePhoto, waitForProcessing } from '@/lib/media-api';
+import { deletePhoto, listOwnMedia, uploadProfilePhoto, waitForProcessing } from '@/lib/media-api';
 import { ApiError } from '@/lib/api';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
-const MAX_PHOTOS = 9;
+/**
+ * One gallery screen for both kinds of picture (D-085):
+ * - PROFILE_PHOTO: face photos, which the lock setting hides from others.
+ * - AESTHETIC: what you like (travel, food, pets, places). Never locked; shown
+ *   in place of locked or missing photos. Limits match the server's.
+ */
+const KINDS = {
+  PROFILE_PHOTO: {
+    max: 9,
+    title: 'Photos',
+    noun: 'photo',
+    nouns: 'photos',
+    profileKey: 'photos',
+  },
+  AESTHETIC: {
+    max: 6,
+    title: 'Aesthetics',
+    noun: 'aesthetic',
+    nouns: 'aesthetics',
+    profileKey: 'aesthetics',
+  },
+};
 
 function mimeFromUri(uri) {
   const ext = uri.split('?')[0].split('.').pop()?.toLowerCase();
@@ -24,6 +45,16 @@ function mimeFromUri(uri) {
 }
 
 export default function PhotosScreen() {
+  return <MediaGallery kind="PROFILE_PHOTO" />;
+}
+
+export function AestheticsScreen() {
+  return <MediaGallery kind="AESTHETIC" />;
+}
+
+function MediaGallery({ kind }) {
+  const cfg = KINDS[kind];
+  const MAX_PHOTOS = cfg.max;
   const { colors } = useTheme();
   const { profile, reload } = useProfile();
 
@@ -38,17 +69,17 @@ export default function PhotosScreen() {
 
   const refreshAssets = useCallback(async () => {
     try {
-      setAssets(await listOwnPhotos());
+      setAssets(await listOwnMedia(kind));
     } catch {
-      /* non-fatal — READY photos still come from the profile */
+      /* non-fatal — READY pictures still come from the profile */
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => {
     void refreshAssets();
   }, [refreshAssets]);
 
-  const ready = profile?.photos ?? [];
+  const ready = profile?.[cfg.profileKey] ?? [];
   const pending = assets.filter((a) => a.status === 'PENDING' || a.status === 'PROCESSING');
 
   // Once a preview's asset is READY (in profile.photos) or no longer pending,
@@ -81,7 +112,7 @@ export default function PhotosScreen() {
       if (e?.code === 'E_PICKER_CANCELLED') return;
       setError(
         e?.code === 'E_NO_LIBRARY_PERMISSION' || e?.code === 'E_PERMISSION_MISSING'
-          ? 'Photo library access is needed to add a photo.'
+          ? `Photo library access is needed to add a ${cfg.noun}.`
           : 'Couldn’t open your photos. Try again.',
       );
       return;
@@ -93,17 +124,20 @@ export default function PhotosScreen() {
     setBusy(true);
     setStatus('Uploading…');
     try {
-      const { assetId } = await uploadProfilePhoto({
-        uri: picked.uri,
-        mimeType,
-        fileSize: picked.fileSize,
-      });
+      const { assetId } = await uploadProfilePhoto(
+        {
+          uri: picked.uri,
+          mimeType,
+          fileSize: picked.fileSize,
+        },
+        kind,
+      );
       setLocalPreviews((cur) => ({ ...cur, [assetId]: picked.uri }));
       setStatus('Processing…');
       await refreshAssets();
-      const done = await waitForProcessing(assetId);
+      const done = await waitForProcessing(assetId, { kind });
       if (done.status === 'REJECTED') {
-        setError(done.rejectionReason ?? 'That photo didn’t pass checks.');
+        setError(done.rejectionReason ?? `That ${cfg.noun} didn’t pass checks.`);
       }
       await Promise.all([reload(), refreshAssets()]);
     } catch (e) {
@@ -113,7 +147,7 @@ export default function PhotosScreen() {
       setBusy(false);
       setStatus(null);
     }
-  }, [reload, refreshAssets]);
+  }, [reload, refreshAssets, kind, cfg.noun]);
 
   const removePhoto = useCallback(
     (id) => {
@@ -129,26 +163,28 @@ export default function PhotosScreen() {
           setBusy(false);
         }
       };
-      Alert.alert('Remove photo?', 'This can’t be undone.', [
+      Alert.alert(`Remove ${cfg.noun}?`, 'This can’t be undone.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', style: 'destructive', onPress: () => void doDelete() },
       ]);
     },
-    [reload, refreshAssets],
+    [reload, refreshAssets, cfg.noun],
   );
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <View style={styles.gutter}>
-        <ScreenHeader title="Photos" />
+        <ScreenHeader title={cfg.title} />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <AppText variant="footnote" color="textMuted">
-          {total}/{MAX_PHOTOS} photos.{' '}
-          {profile?.photosLocked
-            ? 'Your photos are locked — others see them blurred until you ping them or accept their ping.'
-            : 'Your photos are visible to people nearby.'}
+          {total}/{MAX_PHOTOS} {cfg.nouns}.{' '}
+          {kind === 'AESTHETIC'
+            ? 'Show what you love — travel, food, pets, places, music. Always visible, and shown instead of your photos while they’re locked. No faces, please.'
+            : profile?.photosLocked
+              ? 'Your photos are locked — people see your aesthetics instead, until you ping them or accept their ping.'
+              : 'Your photos are visible to people nearby.'}
         </AppText>
 
         <View style={styles.grid}>
@@ -258,7 +294,7 @@ export default function PhotosScreen() {
 
         <View style={styles.footer}>
           <Button
-            label="Add a photo"
+            label={`Add ${kind === 'AESTHETIC' ? 'an aesthetic' : 'a photo'}`}
             onPress={addPhoto}
             loading={busy}
             disabled={total >= MAX_PHOTOS}

@@ -223,8 +223,13 @@ export class GridService {
 
     const results = await Promise.all(
       rows.map(async (row) => {
-        const access = decisions.get(row.id)?.access ?? PhotoAccess.LOCKED;
-        const photos = await this.media.listViewablePhotos(row.id, access);
+        const decision = decisions.get(row.id);
+        const access = decision?.access ?? PhotoAccess.LOCKED;
+        const [photos, aesthetics] = await Promise.all([
+          this.media.listViewablePhotos(row.id, access),
+          // First aesthetic only: the card shows one picture (D-085).
+          this.media.listViewableAesthetics(row.id, decision?.aestheticsVisible ?? false),
+        ]);
 
         return {
           // No `id`, and no coordinates of any kind. The public short id is the
@@ -245,6 +250,9 @@ export class GridService {
           online: this.isOnline(row.locationUpdatedAt),
           photo: photos[0] ?? null,
           photosBlurred: access === PhotoAccess.BLURRED,
+          // Shown instead of a locked or missing photo (D-085). The app picks:
+          // unlocked photo → photo; otherwise this; otherwise the placeholder.
+          aesthetic: aesthetics[0] ?? null,
         };
       }),
     );

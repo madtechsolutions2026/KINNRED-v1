@@ -2345,3 +2345,31 @@ missing permission obvious. Not a broadcast tool: one user at a time, audited.
 The first owner account was created on Railway by running
 `scripts/create-admin.js` once on the worker service; its one-time password
 went only to the Railway deploy log.
+
+## D-085 — Aesthetics: a second kind of picture that is never photo-locked (2026-12-23)
+
+Client spec ("Kinnred.pdf"): photos show who you are, aesthetics show what you
+like (travel, food, pets, places). People should see aesthetics instead of a
+blank blur.
+
+- New `MediaKind.AESTHETIC` (max 6), same media bucket under `aesthetics/`,
+  same upload → worker validation path, no blurred derivative.
+- **The photo-lock rule (CLAUDE.md §2.1) is unchanged.** Aesthetics are not
+  face photos, so the lock does not apply to them. `VisibilityService` gains
+  `aestheticsVisible` on every decision: false only for `blocked` and
+  `unknown-user`, true otherwise — still one resolver, and a block hides
+  aesthetics as it hides everything (§2.5).
+- `MediaService.listViewableAesthetics(ownerId, visible)` renders a decision
+  and never makes one, like `listViewablePhotos`.
+- Responses gain `aesthetic` (Grid rows, profile viewers) and `aesthetics`
+  (public profile, `/users/me`). The app applies the client's table:
+  unlocked photo → photo (aesthetics below on the profile); locked or no
+  photo → first aesthetic (aesthetics replace the photos on the profile);
+  neither → Kinnred placeholder. The blurred photo is no longer displayed.
+- Your own Grid card shows what others see (follows your lock) and opens your
+  profile as others see it, built from `/users/me` client-side — no endpoint,
+  no self profile-view recorded. Editing stays in Myspace.
+
+**Open (client "to confirm"):** blocking faces in aesthetics needs a paid
+face-detection service; for testing, reports + admin review. Revisit before
+public launch.

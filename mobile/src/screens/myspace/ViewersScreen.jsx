@@ -82,10 +82,11 @@ function ViewerRow({ viewer }) {
   return (
     <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Avatar
-        uri={viewer.photo?.url}
+        // Locked photo → their first aesthetic, never a blur (D-085).
+        uri={viewer.photosBlurred ? viewer.aesthetic?.url : (viewer.photo?.url ?? viewer.aesthetic?.url)}
         name={viewer.displayName}
         size={48}
-        blurred={viewer.photo?.blurred}
+        blurred={false}
       />
       <View style={styles.rowText}>
         <View style={styles.nameLine}>

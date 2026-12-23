@@ -116,7 +116,10 @@ export class UsersService {
     // Own photos are always UNLOCKED — resolved through VisibilityService
     // rather than assumed, so there is exactly one code path deciding this.
     const access = await this.visibility.resolveOne(userId, userId);
-    const photos = await this.media.listViewablePhotos(userId, access.access);
+    const [photos, aesthetics] = await Promise.all([
+      this.media.listViewablePhotos(userId, access.access),
+      this.media.listViewableAesthetics(userId, access.aestheticsVisible),
+    ]);
 
     return {
       id: user.id,
@@ -137,6 +140,7 @@ export class UsersService {
         recordProfileViews: settings.recordProfileViews,
       },
       photos,
+      aesthetics,
     };
   }
 
@@ -258,10 +262,10 @@ export class UsersService {
     }
 
     const decision = await this.visibility.resolveOne(viewerId, target.id);
-    const photos = await this.media.listViewablePhotos(
-      target.id,
-      decision.access,
-    );
+    const [photos, aesthetics] = await Promise.all([
+      this.media.listViewablePhotos(target.id, decision.access),
+      this.media.listViewableAesthetics(target.id, decision.aestheticsVisible),
+    ]);
 
     // Fire-and-forget relative to the response, but awaited so a failure is
     // not swallowed silently in the background.
@@ -283,6 +287,7 @@ export class UsersService {
       lookingFor: target.profile?.lookingFor ?? [],
       photos,
       photosBlurred: decision.access === PhotoAccess.BLURRED,
+      aesthetics,
     };
   }
 
@@ -366,8 +371,12 @@ export class UsersService {
 
     const viewers = await Promise.all(
       views.map(async (v) => {
-        const access = decisions.get(v.viewer.id)?.access ?? PhotoAccess.LOCKED;
-        const photos = await this.media.listViewablePhotos(v.viewer.id, access);
+        const decision = decisions.get(v.viewer.id);
+        const access = decision?.access ?? PhotoAccess.LOCKED;
+        const [photos, aesthetics] = await Promise.all([
+          this.media.listViewablePhotos(v.viewer.id, access),
+          this.media.listViewableAesthetics(v.viewer.id, decision?.aestheticsVisible ?? false),
+        ]);
 
         return {
           publicShortId: v.viewer.publicShortId,
@@ -378,6 +387,8 @@ export class UsersService {
           viewCount: v.viewCount,
           lastViewedAt: v.lastViewedAt,
           photo: photos[0] ?? null,
+          photosBlurred: access === PhotoAccess.BLURRED,
+          aesthetic: aesthetics[0] ?? null,
         };
       }),
     );

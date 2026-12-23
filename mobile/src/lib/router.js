@@ -47,6 +47,7 @@ const ROUTES = [
   ['/myspace', ['Main', 'myspace', 'myspace/index']],
   ['/myspace/edit', ['Main', 'myspace', 'myspace/edit']],
   ['/myspace/photos', ['Main', 'myspace', 'myspace/photos']],
+  ['/myspace/aesthetics', ['Main', 'myspace', 'myspace/aesthetics']],
   ['/myspace/qr', ['Main', 'myspace', 'myspace/qr']],
   ['/myspace/viewers', ['Main', 'myspace', 'myspace/viewers']],
   ['/myspace/delete', ['Main', 'myspace', 'myspace/delete']],

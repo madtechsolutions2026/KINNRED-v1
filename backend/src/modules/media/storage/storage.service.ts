@@ -48,14 +48,19 @@ export class StorageService implements OnApplicationShutdown {
       forcePathStyle: true,
     };
 
+    const mediaClient = new S3Client({
+      ...shared,
+      credentials: {
+        accessKeyId: config.STORAGE_MEDIA_ACCESS_KEY_ID,
+        secretAccessKey: config.STORAGE_MEDIA_SECRET_ACCESS_KEY,
+      },
+    });
+
     this.clients = {
-      [MediaKind.PROFILE_PHOTO]: new S3Client({
-        ...shared,
-        credentials: {
-          accessKeyId: config.STORAGE_MEDIA_ACCESS_KEY_ID,
-          secretAccessKey: config.STORAGE_MEDIA_SECRET_ACCESS_KEY,
-        },
-      }),
+      [MediaKind.PROFILE_PHOTO]: mediaClient,
+      // Aesthetics (D-085) share the media bucket and credentials; only KYC
+      // documents need a separate bucket and identity (CLAUDE.md §2.4).
+      [MediaKind.AESTHETIC]: mediaClient,
       [MediaKind.KYC_DOCUMENT]: new S3Client({
         ...shared,
         credentials: {
@@ -67,6 +72,7 @@ export class StorageService implements OnApplicationShutdown {
 
     this.buckets = {
       [MediaKind.PROFILE_PHOTO]: config.STORAGE_MEDIA_BUCKET,
+      [MediaKind.AESTHETIC]: config.STORAGE_MEDIA_BUCKET,
       [MediaKind.KYC_DOCUMENT]: config.STORAGE_KYC_BUCKET,
     };
   }

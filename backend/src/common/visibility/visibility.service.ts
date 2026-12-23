@@ -20,6 +20,13 @@ export interface VisibilityDecision {
   access: PhotoAccess;
   /** Why. Kept for audit and debugging — never returned to a client. */
   reason: string;
+  /**
+   * Whether the viewer may see the target's aesthetics (D-085). Aesthetics
+   * are not face photos, so the photo lock does not apply to them; only a
+   * block (either direction) or an unknown user hides them. Decided here,
+   * next to the photo decision, so there is still exactly one resolver.
+   */
+  aestheticsVisible: boolean;
 }
 
 /**
@@ -121,6 +128,7 @@ export class VisibilityService {
         targetUserId: id,
         access: PhotoAccess.LOCKED,
         reason: 'unknown-user',
+        aestheticsVisible: false,
       });
     }
 
@@ -166,6 +174,7 @@ export class VisibilityService {
         targetUserId,
         access: PhotoAccess.LOCKED,
         reason: 'unknown-user',
+        aestheticsVisible: false,
       }
     );
   }
@@ -227,6 +236,7 @@ export class VisibilityService {
         targetUserId: target.id,
         access: PhotoAccess.UNLOCKED,
         reason: 'self',
+        aestheticsVisible: true,
       };
     }
 
@@ -241,6 +251,7 @@ export class VisibilityService {
         targetUserId: target.id,
         access: PhotoAccess.LOCKED,
         reason: 'blocked',
+        aestheticsVisible: false,
       };
     }
 
@@ -252,6 +263,7 @@ export class VisibilityService {
         targetUserId: target.id,
         access: PhotoAccess.UNLOCKED,
         reason: 'owner-not-locked',
+        aestheticsVisible: true,
       };
     }
 
@@ -261,6 +273,7 @@ export class VisibilityService {
         targetUserId: target.id,
         access: PhotoAccess.UNLOCKED,
         reason: unlock,
+        aestheticsVisible: true,
       };
     }
 
@@ -271,6 +284,7 @@ export class VisibilityService {
       targetUserId: target.id,
       access: PhotoAccess.BLURRED,
       reason: 'locked-no-owner-action',
+      aestheticsVisible: true,
     };
   }
 

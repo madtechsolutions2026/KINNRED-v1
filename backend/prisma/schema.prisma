@@ -263,6 +263,10 @@ model RefreshToken {
 enum MediaKind {
   PROFILE_PHOTO
   KYC_DOCUMENT
+  /// "What you like" pictures — travel, food, pets, places (D-085). Never face
+  /// photos, so never photo-locked: shown in place of locked or missing photos.
+  /// Hidden only across a block, like everything else. Media bucket, own prefix.
+  AESTHETIC
 
   @@map("media_kind")
 }

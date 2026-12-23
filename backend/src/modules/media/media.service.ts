@@ -43,6 +43,8 @@ const DECLARABLE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /** Cap on how many profile photos one user may hold. */
 const MAX_PROFILE_PHOTOS = 9;
+/** Aesthetics (D-085): a short, curated row, not a second gallery. */
+const MAX_AESTHETICS = 6;
 
 @Injectable()
 export class MediaService {
@@ -79,7 +81,9 @@ export class MediaService {
       );
     }
 
-    if (kind === MediaKind.PROFILE_PHOTO) {
+    if (kind === MediaKind.PROFILE_PHOTO || kind === MediaKind.AESTHETIC) {
+      const max = kind === MediaKind.AESTHETIC ? MAX_AESTHETICS : MAX_PROFILE_PHOTOS;
+      const noun = kind === MediaKind.AESTHETIC ? 'aesthetics' : 'photos';
       const existing = await this.prisma.mediaAsset.count({
         where: {
           ownerId,
@@ -87,9 +91,9 @@ export class MediaService {
           status: { in: [MediaStatus.READY, MediaStatus.PROCESSING] },
         },
       });
-      if (existing >= MAX_PROFILE_PHOTOS) {
+      if (existing >= max) {
         throw new BadRequestException(
-          `You can have at most ${MAX_PROFILE_PHOTOS} photos. Delete one first.`,
+          `You can have at most ${max} ${noun}. Delete one first.`,
         );
       }
     }
@@ -227,6 +231,33 @@ export class MediaService {
     );
 
     return photos.filter((p): p is NonNullable<typeof p> => p !== null);
+  }
+
+  /**
+   * Aesthetics of `ownerId` (D-085), for a viewer whose VisibilityService
+   * decision says they may see them (`decision.aestheticsVisible`). Like
+   * listViewablePhotos, this renders a decision and never makes one.
+   * Aesthetics are not face photos and have no blurred variant: visible means
+   * the real picture, not visible means nothing at all.
+   */
+  async listViewableAesthetics(
+    ownerId: string,
+    visible: boolean,
+  ): Promise<Array<{ id: string; url: string }>> {
+    if (!visible) return [];
+
+    const assets = await this.prisma.mediaAsset.findMany({
+      where: { ownerId, kind: MediaKind.AESTHETIC, status: MediaStatus.READY },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, storageKey: true },
+    });
+
+    return Promise.all(
+      assets.map(async (asset) => ({
+        id: asset.id,
+        url: await this.storage.presignRead(MediaKind.AESTHETIC, asset.storageKey),
+      })),
+    );
   }
 
   /**
@@ -429,7 +460,8 @@ export class MediaService {
     ownerId: string,
     assetId: string,
   ): string {
-    const prefix = kind === MediaKind.KYC_DOCUMENT ? 'kyc' : 'photos';
+    const prefix =
+      kind === MediaKind.KYC_DOCUMENT ? 'kyc' : kind === MediaKind.AESTHETIC ? 'aesthetics' : 'photos';
     return `${prefix}/${ownerId}/${assetId}.jpg`;
   }
 

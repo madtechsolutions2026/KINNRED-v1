@@ -72,7 +72,10 @@ export default function GridScreen() {
             distance: 'You',
             online: true,
             photo: profile.photos[0] ?? null,
-            photosBlurred: false,
+            // Your card shows what others see (client spec): locked photos are
+            // replaced by your first aesthetic, or the placeholder.
+            photosBlurred: !!profile.photosLocked,
+            aesthetic: profile.aesthetics?.[0] ?? null,
           }
         : null,
     [profile],
@@ -257,13 +260,9 @@ export default function GridScreen() {
               person={item}
               width={cardWidth}
               isSelf={item.publicShortId === profile?.publicShortId}
-              onPress={() =>
-                router.push(
-                  item.publicShortId === profile?.publicShortId
-                    ? '/myspace'
-                    : '/grid/' + item.publicShortId,
-                )
-              }
+              // Your own card opens your profile as others see it (client
+              // spec); editing stays in Myspace.
+              onPress={() => router.push('/grid/' + item.publicShortId)}
             />
           )}
         />

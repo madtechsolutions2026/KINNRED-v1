@@ -44,7 +44,7 @@ describe('GridService', () => {
   };
   let visibility: { resolveMany: jest.Mock };
   let blocks: { blockedIdsFor: jest.Mock };
-  let media: { listViewablePhotos: jest.Mock };
+  let media: { listViewablePhotos: jest.Mock; listViewableAesthetics: jest.Mock };
   let service: GridService;
 
   beforeEach(() => {
@@ -58,7 +58,10 @@ describe('GridService', () => {
     };
     visibility = { resolveMany: jest.fn().mockResolvedValue(new Map()) };
     blocks = { blockedIdsFor: jest.fn().mockResolvedValue(new Set<string>()) };
-    media = { listViewablePhotos: jest.fn().mockResolvedValue([]) };
+    media = {
+      listViewablePhotos: jest.fn().mockResolvedValue([]),
+      listViewableAesthetics: jest.fn().mockResolvedValue([]),
+    };
 
     service = new GridService(
       prisma as unknown as PrismaService,
@@ -384,11 +387,11 @@ describe('GridService', () => {
         new Map([
           [
             'a',
-            { targetUserId: 'a', access: PhotoAccess.UNLOCKED, reason: 'x' },
+            { targetUserId: 'a', access: PhotoAccess.UNLOCKED, reason: 'x', aestheticsVisible: true },
           ],
           [
             'b',
-            { targetUserId: 'b', access: PhotoAccess.BLURRED, reason: 'y' },
+            { targetUserId: 'b', access: PhotoAccess.BLURRED, reason: 'y', aestheticsVisible: true },
           ],
         ]),
       );
@@ -402,6 +405,11 @@ describe('GridService', () => {
       expect(results[0].photosBlurred).toBe(false);
       expect(results[1].photosBlurred).toBe(true);
       expect(results[2].photosBlurred).toBe(false); // LOCKED, not blurred
+      // Aesthetics follow the resolver's aestheticsVisible, never the photo lock;
+      // a row with no decision fails closed (D-085).
+      expect(media.listViewableAesthetics).toHaveBeenCalledWith('a', true);
+      expect(media.listViewableAesthetics).toHaveBeenCalledWith('b', true);
+      expect(media.listViewableAesthetics).toHaveBeenCalledWith(expect.any(String), false);
     });
 
     it('asks BlocksService for the exclusion list rather than deriving it in SQL', async () => {

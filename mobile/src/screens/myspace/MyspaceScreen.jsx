@@ -157,6 +157,44 @@ export default function MyspaceScreen() {
           </Pressable>
         ) : null}
 
+        {/* Aesthetics (D-085): what you like. Never locked. */}
+        <Section title="Aesthetics">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              (p.aesthetics ?? []).length ? 'Edit your aesthetics' : 'Add aesthetics'
+            }
+            onPress={() => router.push('/myspace/aesthetics')}
+            style={styles.strip}
+          >
+            {(p.aesthetics ?? []).slice(0, 3).map((a) => (
+              <Image
+                key={a.id}
+                source={{ uri: a.url }}
+                style={[styles.aestheticTile, { backgroundColor: colors.surface }]}
+                contentFit="cover"
+                transition={150}
+              />
+            ))}
+            {(p.aesthetics ?? []).length < 6 ? (
+              <View
+                style={[
+                  styles.aestheticTile,
+                  styles.aestheticAdd,
+                  { backgroundColor: colors.brandSoft, borderColor: colors.brand },
+                ]}
+              >
+                <Ionicons name="add" size={22} color={colors.brand} />
+              </View>
+            ) : null}
+          </Pressable>
+          <AppText variant="caption" color="textFaint">
+            {p.photosLocked
+              ? 'Your photos are locked, so people see these instead.'
+              : 'Travel, food, pets, places — shown below your photos.'}
+          </AppText>
+        </Section>
+
         {/* Bio */}
         <Section title="About">
           {p.bio ? (
@@ -393,6 +431,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[6] },
   strip: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[6] },
   stripImg: { flex: 1, aspectRatio: 1, borderRadius: radius.md },
+  aestheticTile: { width: '23%', aspectRatio: 1, borderRadius: radius.md },
+  aestheticAdd: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed' },
   section: { marginTop: spacing[8], gap: spacing[4] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
   card: {

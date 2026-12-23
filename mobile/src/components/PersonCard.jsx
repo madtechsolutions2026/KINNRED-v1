@@ -5,11 +5,42 @@ import LinearGradient from 'react-native-linear-gradient';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { AppText } from './AppText';
 import { fontFamily } from '@/theme/tokens';
+/**
+ * Shown when a card has no picture to show: photos locked or missing and no
+ * aesthetics. Warm brand gradient with soft rings, never a grey blur.
+ */
+function KinnredPlaceholder({ initials }) {
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <LinearGradient
+        colors={['#FFB07A', '#FF7A45', '#E8552F']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[styles.ring, styles.ringLarge]} />
+      <View style={[styles.ring, styles.ringSmall]} />
+      <View style={styles.placeholder}>
+        <View style={styles.monogram}>
+          <AppText style={styles.initials}>{initials || 'K'}</AppText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function PersonCard({ person, onPress, width, isSelf = false }) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [person.photo?.url]);
-  const image = !!person.photo && !failed;
-  const locked = person.photosBlurred && !isSelf;
+  // What the card shows (D-085, client spec):
+  //   photos unlocked            → first photo
+  //   photos locked / no photo   → first aesthetic
+  //   neither                    → Kinnred placeholder
+  // A locked photo's blurred copy is never shown: aesthetics replace the blur.
+  const locked = !!person.photosBlurred;
+  const pictureUrl = !locked && person.photo ? person.photo.url : (person.aesthetic?.url ?? null);
+  const isAesthetic = !!pictureUrl && pictureUrl !== person.photo?.url;
+  useEffect(() => setFailed(false), [pictureUrl]);
+  const image = !!pictureUrl && !failed;
   const initials = (person.displayName ?? 'K')
     .trim()
     .split(/\s+/)
@@ -21,7 +52,7 @@ export function PersonCard({ person, onPress, width, isSelf = false }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${isSelf ? 'Your profile: ' : ''}${person.displayName ?? 'Nearby'}, ${person.age}${locked ? ', photos locked' : ''}${!image ? ', no photo' : ''}`}
+      accessibilityLabel={`${isSelf ? 'Your profile: ' : ''}${person.displayName ?? 'Nearby'}, ${person.age}${locked ? ', photos locked' : ''}${isAesthetic ? ', showing an aesthetic' : ''}${!image ? ', no picture' : ''}`}
       style={({ pressed }) => [
         styles.card,
         {
@@ -32,29 +63,16 @@ export function PersonCard({ person, onPress, width, isSelf = false }) {
         },
       ]}
     >
-      <LinearGradient
-        colors={locked ? ['#D9CFCA', '#6D605C'] : ['#F9DED3', '#DFB6AA', '#957F7E']}
-        style={StyleSheet.absoluteFill}
-      />
       {image ? (
         <Image
-          source={{ uri: person.photo.url }}
+          source={{ uri: pictureUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={180}
           onError={() => setFailed(true)}
         />
       ) : (
-        <View style={styles.placeholder}>
-          <View style={styles.monogram}>
-            <AppText style={styles.initials}>{initials}</AppText>
-          </View>
-          <Ionicons
-            name={locked ? 'lock-closed-outline' : 'camera-outline'}
-            size={17}
-            color="#FFFFFF"
-          />
-        </View>
+        <KinnredPlaceholder initials={initials} />
       )}
       <LinearGradient
         colors={['rgba(0,0,0,0.12)', 'transparent', 'rgba(0,0,0,0.78)']}
@@ -77,13 +95,12 @@ export function PersonCard({ person, onPress, width, isSelf = false }) {
       </View>
       {locked && (
         <View style={styles.lockBadge}>
-          <Ionicons name="lock-closed" size={10} color="#FFFFFF" />
-          <AppText style={styles.lockText}>PHOTOS</AppText>
+          <Ionicons name="lock-closed" size={9} color="#FFFFFF" />
         </View>
       )}
-      {!image && !locked && (
+      {isSelf && !image && (
         <View style={styles.noPhoto}>
-          <AppText style={styles.lockText}>{isSelf ? 'ADD PHOTO' : 'NO PHOTO'}</AppText>
+          <AppText style={styles.lockText}>ADD PHOTOS</AppText>
         </View>
       )}
       <View style={styles.caption}>
@@ -151,7 +168,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -161,18 +180,28 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 30,
   },
+  // Small lock in the corner: photos exist but are locked. The picture shown
+  // is an aesthetic or the placeholder, so no "PHOTOS" label over the art.
   lockBadge: {
     position: 'absolute',
-    top: '47%',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    gap: 3,
+    top: 28,
+    left: 7,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.42)',
-    borderRadius: 5,
-    paddingHorizontal: 5,
-    paddingVertical: 3,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.38)',
   },
+  ring: {
+    position: 'absolute',
+    alignSelf: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  ringLarge: { width: '150%', aspectRatio: 1, top: '-10%' },
+  ringSmall: { width: '95%', aspectRatio: 1, top: '16%' },
   lockText: {
     color: '#FFFFFF',
     fontSize: 7,

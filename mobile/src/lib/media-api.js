@@ -1,13 +1,15 @@
 import { ApiError, authedFetch } from './api';
 
-export const listOwnPhotos = () => authedFetch('/media?kind=PROFILE_PHOTO');
+/** PROFILE_PHOTO: face photos (lockable). AESTHETIC: "what you like" pictures, never locked (D-085). */
+export const listOwnMedia = (kind = 'PROFILE_PHOTO') => authedFetch(`/media?kind=${kind}`);
+export const listOwnPhotos = () => listOwnMedia('PROFILE_PHOTO');
 
 export const deletePhoto = (id) => authedFetch(`/media/${id}`, { method: 'DELETE' });
 
-const reserveUpload = (contentType) =>
+const reserveUpload = (contentType, kind) =>
   authedFetch('/media/upload-url', {
     method: 'POST',
-    body: { kind: 'PROFILE_PHOTO', contentType },
+    body: { kind, contentType },
   });
 
 const confirmUpload = (assetId) =>
@@ -20,8 +22,8 @@ const confirmUpload = (assetId) =>
  * The API never sees the bytes (CLAUDE.md §5); the worker validates them and
  * flips the asset to READY, which the caller then polls for.
  */
-export async function uploadProfilePhoto(image) {
-  const reservation = await reserveUpload(image.mimeType);
+export async function uploadProfilePhoto(image, kind = 'PROFILE_PHOTO') {
+  const reservation = await reserveUpload(image.mimeType, kind);
 
   if (image.fileSize && image.fileSize > reservation.maxBytes) {
     throw new ApiError(413, {
@@ -64,9 +66,12 @@ export async function uploadProfilePhoto(image) {
  * Poll the owner's gallery until `assetId` leaves PROCESSING. Resolves with the
  * terminal asset (READY or REJECTED) or throws on timeout.
  */
-export async function waitForProcessing(assetId, { tries = 20, intervalMs = 1500 } = {}) {
+export async function waitForProcessing(
+  assetId,
+  { tries = 20, intervalMs = 1500, kind = 'PROFILE_PHOTO' } = {},
+) {
   for (let i = 0; i < tries; i += 1) {
-    const assets = await listOwnPhotos();
+    const assets = await listOwnMedia(kind);
     const asset = assets.find((a) => a.id === assetId);
     if (asset && asset.status !== 'PROCESSING' && asset.status !== 'PENDING') {
       return asset;
