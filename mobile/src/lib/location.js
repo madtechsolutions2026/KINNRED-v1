@@ -4,7 +4,11 @@ import Geolocation from '@react-native-community/geolocation';
 Geolocation.setRNConfiguration({
   skipPermissionRequests: false,
   authorizationLevel: 'whenInUse',
-  locationProvider: 'auto',
+  // Google's fused location (Play Services): works with approximate permission
+  // and indoors. The plain Android network provider often returns nothing on
+  // phones without Google network location, which caused "request timed out".
+  // Falls back to the Android provider automatically when Play Services is missing.
+  locationProvider: 'playServices',
 });
 
 /** Whether location is already allowed, without showing a prompt. */
@@ -34,14 +38,24 @@ async function requestPermission() {
   });
 }
 
-function currentPosition() {
+function readPosition(options) {
   return new Promise((resolve, reject) => {
-    Geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: false,
-      timeout: 20000,
-      maximumAge: 60000,
-    });
+    Geolocation.getCurrentPosition(resolve, reject, options);
   });
+}
+
+/**
+ * Two tries: a quick low-power fix (a recent cached position is fine), then a
+ * stronger request if the first one timed out or found nothing. A permission
+ * error is never retried.
+ */
+async function currentPosition() {
+  try {
+    return await readPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 });
+  } catch (e) {
+    if (e?.code === 1) throw e;
+  }
+  return readPosition({ enableHighAccuracy: true, timeout: 25000, maximumAge: 10 * 60 * 1000 });
 }
 
 /**
@@ -79,6 +93,13 @@ export async function getCurrentLocation() {
         ok: false,
         reason: 'unavailable',
         message: 'Location services are turned off on this device.',
+      };
+    }
+    if (e?.code === 3) {
+      return {
+        ok: false,
+        reason: 'timeout',
+        message: 'Couldn’t find your location. Check that Location is on, move near a window, and tap Try again.',
       };
     }
     return {

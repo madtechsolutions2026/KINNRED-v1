@@ -233,7 +233,7 @@ function LocationStep({ busy, error, blocked, onAllow }) {
       </View>
       <View style={styles.bottom}>
         <Button
-          label={blocked ? 'Open Settings' : 'Allow location'}
+          label={blocked ? 'Open Settings' : error ? 'Try again' : 'Allow location'}
           onPress={onAllow}
           loading={busy}
         />
