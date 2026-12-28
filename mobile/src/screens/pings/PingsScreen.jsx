@@ -162,7 +162,7 @@ function RequestsTab({ requests, sent, loading, onOpen, onAccept, onReject, onWi
               key={s.pingId}
               style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              <Avatar name={s.to.displayName} size={44} />
+              <Avatar uri={s.to.avatar} name={s.to.displayName} size={44} />
               <View style={styles.rowBody}>
                 <AppText variant="bodyStrong" numberOfLines={1}>
                   {s.to.displayName ?? `@${s.to.publicShortId}`}
@@ -198,7 +198,7 @@ function RequestRow({ request, onOpen, onAccept, onReject }) {
       ]}
     >
       <View style={styles.requestTop}>
-        <Avatar name={request.from.displayName} size={44} />
+        <Avatar uri={request.from.avatar} name={request.from.displayName} size={44} />
         <View style={styles.rowBody}>
           <AppText variant="bodyStrong" numberOfLines={1}>
             {request.from.displayName ?? `@${request.from.publicShortId}`}
@@ -258,7 +258,7 @@ function ChatsTab({ chats, loading, onOpen }) {
               },
             ]}
           >
-            <Avatar name={c.with.displayName} size={48} />
+            <Avatar uri={c.with.avatar} name={c.with.displayName} size={48} />
             <View style={styles.rowBody}>
               <AppText variant="bodyStrong" numberOfLines={1}>
                 {c.with.displayName ?? `@${c.with.publicShortId}`}

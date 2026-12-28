@@ -19,8 +19,17 @@ import {
 import type { Realtime } from '../../common/realtime/realtime.interface';
 import { REDIS_CLIENT } from '../../redis/redis.module';
 import { APP_CONFIG } from '../../config/config.module';
-import { MediaKind, MediaStatus, PingState } from '../../generated/prisma/enums';
+import {
+  MediaKind,
+  MediaStatus,
+  PingState,
+} from '../../generated/prisma/enums';
 import { StorageService } from '../media/storage/storage.service';
+import { MediaService } from '../media/media.service';
+import {
+  PhotoAccess,
+  VisibilityService,
+} from '../../common/visibility/visibility.service';
 import type { AppConfig } from '../../config/env.schema';
 
 /** Shape returned for the other participant in any ping payload. */
@@ -41,7 +50,43 @@ export class PingsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
+    private readonly media: MediaService,
+    private readonly visibility: VisibilityService,
   ) {}
+
+  /**
+   * D-096: the small picture next to each person in the ping and chat lists.
+   * Same rule as circles (D-085): the first real photo only when
+   * VisibilityService says it is unlocked for this viewer, otherwise their
+   * first aesthetic when those are visible, otherwise none.
+   */
+  private async avatarsFor(viewerId: string, userIds: string[]) {
+    const ids = [...new Set(userIds)];
+    const out = new Map<string, string | null>();
+    if (!ids.length) return out;
+    const decisions = await this.visibility.resolveMany(viewerId, ids);
+    await Promise.all(
+      ids.map(async (id) => {
+        const d = decisions.get(id);
+        if (d?.access === PhotoAccess.UNLOCKED) {
+          const photos = await this.media.listViewablePhotos(
+            id,
+            PhotoAccess.UNLOCKED,
+          );
+          if (photos[0] && !photos[0].blurred) {
+            out.set(id, photos[0].url);
+            return;
+          }
+        }
+        const aesthetics = await this.media.listViewableAesthetics(
+          id,
+          d?.aestheticsVisible ?? false,
+        );
+        out.set(id, aesthetics[0]?.url ?? null);
+      }),
+    );
+    return out;
+  }
 
   /**
    * The unordered-pair key: both ids sorted, joined.
@@ -389,17 +434,21 @@ export class PingsService {
       pings.map((p) => p.from.id),
     );
 
-    return pings
-      .filter((p) => !blocked.has(p.from.id))
-      .map((p) => ({
-        pingId: p.id,
-        from: {
-          publicShortId: p.from.publicShortId,
-          displayName: p.from.profile?.displayName ?? null,
-        },
-        openingMessage: p.openingMessage,
-        createdAt: p.createdAt,
-      }));
+    const shown = pings.filter((p) => !blocked.has(p.from.id));
+    const avatars = await this.avatarsFor(
+      userId,
+      shown.map((p) => p.from.id),
+    );
+    return shown.map((p) => ({
+      pingId: p.id,
+      from: {
+        publicShortId: p.from.publicShortId,
+        displayName: p.from.profile?.displayName ?? null,
+        avatar: avatars.get(p.from.id) ?? null,
+      },
+      openingMessage: p.openingMessage,
+      createdAt: p.createdAt,
+    }));
   }
 
   /** The caller's own outbound requests, still undecided. */
@@ -426,16 +475,20 @@ export class PingsService {
       pings.map((p) => p.to.id),
     );
 
-    return pings
-      .filter((p) => !blocked.has(p.to.id))
-      .map((p) => ({
-        pingId: p.id,
-        to: {
-          publicShortId: p.to.publicShortId,
-          displayName: p.to.profile?.displayName ?? null,
-        },
-        createdAt: p.createdAt,
-      }));
+    const shownSent = pings.filter((p) => !blocked.has(p.to.id));
+    const sentAvatars = await this.avatarsFor(
+      userId,
+      shownSent.map((p) => p.to.id),
+    );
+    return shownSent.map((p) => ({
+      pingId: p.id,
+      to: {
+        publicShortId: p.to.publicShortId,
+        displayName: p.to.profile?.displayName ?? null,
+        avatar: sentAvatars.get(p.to.id) ?? null,
+      },
+      createdAt: p.createdAt,
+    }));
   }
 
   /** The Chats folder: accepted connections, most recently active first. */
@@ -493,6 +546,10 @@ export class PingsService {
       others.map((o) => o.id),
     );
 
+    const chatAvatars = await this.avatarsFor(
+      userId,
+      others.filter((o) => !blocked.has(o.id)).map((o) => o.id),
+    );
     return (
       pings
         .map((p) => {
@@ -504,6 +561,7 @@ export class PingsService {
             with: {
               publicShortId: other.publicShortId,
               displayName: other.profile?.displayName ?? null,
+              avatar: chatAvatars.get(other.id) ?? null,
             },
             lastMessage: last
               ? {
@@ -675,12 +733,15 @@ export class PingsService {
         message: { select: { id: true } },
       },
     });
-    if (!a || a.ownerId !== userId) throw new NotFoundException('Photo not found');
+    if (!a || a.ownerId !== userId)
+      throw new NotFoundException('Photo not found');
     if (a.kind !== MediaKind.CHAT_IMAGE) {
       throw new BadRequestException('Photos must be uploaded as CHAT_IMAGE');
     }
     if (a.status !== MediaStatus.READY) {
-      throw new BadRequestException('The photo is still processing. Try again in a moment.');
+      throw new BadRequestException(
+        'The photo is still processing. Try again in a moment.',
+      );
     }
     if (a.message) throw new BadRequestException('That photo was already sent');
   }
@@ -739,7 +800,10 @@ export class PingsService {
     const urls = await Promise.all(
       page.map((m) =>
         m.imageAsset && !m.deletedAt
-          ? this.storage.presignRead(MediaKind.CHAT_IMAGE, m.imageAsset.storageKey)
+          ? this.storage.presignRead(
+              MediaKind.CHAT_IMAGE,
+              m.imageAsset.storageKey,
+            )
           : Promise.resolve(null),
       ),
     );

@@ -1,17 +1,24 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native';
-import { useLocalSearchParams, useRouter } from '@/lib/router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Field } from '@/components/Field';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { SettingRow } from '@/components/SettingRow';
-import { getCircle, updateCircle, CATEGORY_LABELS } from '@/lib/circles-api';
-import { ApiError } from '@/lib/api';
-import { radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/theme';
+import { useEffect, useState } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { KeyboardAvoidingView } from "react-native";
+import { useLocalSearchParams, useRouter } from "@/lib/router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { AppText } from "@/components/AppText";
+import { Dropdown } from "@/components/Dropdown";
+import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { SettingRow } from "@/components/SettingRow";
+import { getCircle, updateCircle, CATEGORY_LABELS } from "@/lib/circles-api";
+import { ApiError } from "@/lib/api";
+import { radius, spacing } from "@/theme/tokens";
+import { useTheme } from "@/theme/theme";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS);
 
@@ -20,9 +27,9 @@ export default function CircleSettingsScreen() {
   const { colors } = useTheme();
   const { shortId } = useLocalSearchParams();
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('OTHER');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("OTHER");
   const [chatEnabled, setChatEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -33,11 +40,13 @@ export default function CircleSettingsScreen() {
     getCircle(shortId)
       .then((c) => {
         setName(c.name);
-        setDescription(c.description ?? '');
+        setDescription(c.description ?? "");
         setCategory(c.category);
         setChatEnabled(c.chatEnabled);
       })
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Couldn’t load settings.'))
+      .catch((e) =>
+        setError(e instanceof ApiError ? e.message : "Couldn’t load settings.")
+      )
       .finally(() => setLoading(false));
   }, [shortId]);
 
@@ -54,7 +63,7 @@ export default function CircleSettingsScreen() {
       });
       router.back();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t save.');
+      setError(e instanceof ApiError ? e.message : "Couldn’t save.");
     } finally {
       setSaving(false);
     }
@@ -64,7 +73,7 @@ export default function CircleSettingsScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
       >
         <View style={styles.gutter}>
           <ScreenHeader title="Circle settings" />
@@ -75,7 +84,12 @@ export default function CircleSettingsScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Field label="Name" value={name} onChangeText={setName} maxLength={70} />
+            <Field
+              label="Name"
+              value={name}
+              onChangeText={setName}
+              maxLength={70}
+            />
             <View style={styles.gap} />
             <Field
               label="Description"
@@ -90,35 +104,22 @@ export default function CircleSettingsScreen() {
               Category
             </AppText>
             <View style={styles.smallGap} />
-            <View style={styles.cats}>
-              {CATEGORIES.map((c) => {
-                const on = category === c;
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => setCategory(c)}
-                    style={[
-                      styles.catChip,
-                      {
-                        backgroundColor: on ? colors.brand : colors.surface,
-                        borderColor: on ? colors.brand : colors.border,
-                      },
-                    ]}
-                  >
-                    <AppText
-                      variant="caption"
-                      style={{ color: on ? colors.textOnBrand : colors.textMuted }}
-                    >
-                      {CATEGORY_LABELS[c]}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Dropdown
+              label="Category"
+              value={category}
+              onChange={setCategory}
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: CATEGORY_LABELS[c],
+              }))}
+            />
 
             <View style={styles.gap} />
             <View
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
             >
               <SettingRow
                 label="Group chat"
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing[6], paddingBottom: spacing[10] },
   gap: { height: spacing[7] },
   smallGap: { height: spacing[3] },
-  cats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  cats: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
   catChip: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],

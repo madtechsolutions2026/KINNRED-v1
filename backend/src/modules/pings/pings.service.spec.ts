@@ -105,6 +105,11 @@ describe('PingsService', () => {
       { PING_MAX_PER_DAY: 30 } as unknown as AppConfig,
       { enqueue: jest.fn().mockResolvedValue(undefined) } as never,
       { presignRead: jest.fn().mockResolvedValue('URL'), delete: jest.fn() } as never,
+      {
+        listViewablePhotos: jest.fn().mockResolvedValue([]),
+        listViewableAesthetics: jest.fn().mockResolvedValue([]),
+      } as never,
+      { resolveMany: jest.fn().mockResolvedValue(new Map()) } as never,
     );
   });
 

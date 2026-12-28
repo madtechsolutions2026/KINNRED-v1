@@ -123,6 +123,7 @@ export class UsersService {
 
     return {
       id: user.id,
+      plans: await this.upcomingPlans(userId),
       publicShortId: user.publicShortId,
       username: user.username,
       gender: user.gender,
@@ -286,7 +287,8 @@ export class UsersService {
       interests: target.profile?.interests ?? [],
       lookingFor: target.profile?.lookingFor ?? [],
       photos,
-      photosBlurred: decision.access === PhotoAccess.BLURRED && photos.length > 0,
+      photosBlurred:
+        decision.access === PhotoAccess.BLURRED && photos.length > 0,
       aesthetics,
       // D-091: whether the viewer has liked this profile (drives the heart).
       likedByMe:
@@ -294,7 +296,21 @@ export class UsersService {
           where: { likerId_likedId: { likerId: viewerId, likedId: target.id } },
           select: { likerId: true },
         })) !== null,
+      plans: await this.upcomingPlans(target.id),
     };
+  }
+
+  /**
+   * D-096: the person's upcoming plans, titles only, shown as a small line on
+   * their profile. Cancelled and past plans are left out.
+   */
+  private upcomingPlans(ownerId: string) {
+    return this.prisma.plan.findMany({
+      where: { ownerId, cancelled: false, startsAt: { gte: new Date() } },
+      orderBy: { startsAt: 'asc' },
+      take: 3,
+      select: { publicShortId: true, title: true, startsAt: true },
+    });
   }
 
   /**
@@ -381,7 +397,10 @@ export class UsersService {
         const access = decision?.access ?? PhotoAccess.LOCKED;
         const [photos, aesthetics] = await Promise.all([
           this.media.listViewablePhotos(v.viewer.id, access),
-          this.media.listViewableAesthetics(v.viewer.id, decision?.aestheticsVisible ?? false),
+          this.media.listViewableAesthetics(
+            v.viewer.id,
+            decision?.aestheticsVisible ?? false,
+          ),
         ]);
 
         return {

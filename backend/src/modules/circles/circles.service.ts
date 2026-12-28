@@ -647,7 +647,9 @@ export class CirclesService {
         if ((e as { code?: string }).code !== 'P2002') throw e; // retry on clash
       }
     }
-    throw new BadRequestException('Could not create an invite link. Try again.');
+    throw new BadRequestException(
+      'Could not create an invite link. Try again.',
+    );
   }
 
   /** Admins only. Creates the circle's link the first time it is asked for. */
@@ -1019,7 +1021,8 @@ export class CirclesService {
     });
     for (const id of ids) {
       const a = assets.find((x) => x.id === id);
-      if (!a || a.ownerId !== userId) throw new NotFoundException('Photo not found');
+      if (!a || a.ownerId !== userId)
+        throw new NotFoundException('Photo not found');
       if (a.kind !== MediaKind.CIRCLE_POST) {
         throw new BadRequestException('Photos must be uploaded as CIRCLE_POST');
       }
@@ -1194,7 +1197,8 @@ export class CirclesService {
     }
     // A post by someone the viewer is blocked with is "not found" for them.
     const blocked = await this.blocks.blockedIdsAmong(userId, [post.authorId]);
-    if (blocked.has(post.authorId)) throw new NotFoundException('Post not found');
+    if (blocked.has(post.authorId))
+      throw new NotFoundException('Post not found');
     return { circle, post, isAdmin };
   }
 
@@ -1342,7 +1346,10 @@ export class CirclesService {
       ids.map(async (id) => {
         const d = decisions.get(id);
         if (d?.access === PhotoAccess.UNLOCKED) {
-          const photos = await this.media.listViewablePhotos(id, PhotoAccess.UNLOCKED);
+          const photos = await this.media.listViewablePhotos(
+            id,
+            PhotoAccess.UNLOCKED,
+          );
           if (photos[0] && !photos[0].blurred) {
             out.set(id, photos[0].url);
             return;
@@ -1390,7 +1397,6 @@ export class CirclesService {
       canDelete: c.authorId === viewerId || viewerIsAdmin,
     };
   }
-
 
   /** Author or an ACTIVE admin deletes a post. Also cancels its pending jobs. */
   async deletePost(userId: string, shortId: string, postId: string) {

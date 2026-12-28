@@ -1,24 +1,37 @@
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native';
-import { useRouter } from '@/lib/router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Field } from '@/components/Field';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { useProfile } from '@/lib/profile';
-import { useCircles } from '@/lib/circles';
-import { createCircle, CATEGORY_LABELS, TIER_LABELS } from '@/lib/circles-api';
-import { ApiError } from '@/lib/api';
-import { radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/theme';
+import { useState } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { KeyboardAvoidingView } from "react-native";
+import { useRouter } from "@/lib/router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { AppText } from "@/components/AppText";
+import { Dropdown } from "@/components/Dropdown";
+import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useProfile } from "@/lib/profile";
+import { useCircles } from "@/lib/circles";
+import { createCircle, CATEGORY_LABELS, TIER_LABELS } from "@/lib/circles-api";
+import { ApiError } from "@/lib/api";
+import { radius, spacing } from "@/theme/tokens";
+import { useTheme } from "@/theme/theme";
 
 const TIERS = [
-  { value: 'OPEN', blurb: 'Anyone can find it and join instantly.' },
-  { value: 'INVITE_ONLY', blurb: 'Listed publicly, but people must request and be approved.' },
-  { value: 'INCOGNITO', blurb: 'Hidden entirely. Only people you invite can see it exists.' },
+  { value: "OPEN", blurb: "Anyone can find it and join instantly." },
+  {
+    value: "INVITE_ONLY",
+    blurb: "Listed publicly, but people must request and be approved.",
+  },
+  {
+    value: "INCOGNITO",
+    blurb: "Hidden entirely. Only people you invite can see it exists.",
+  },
 ];
 const CATEGORIES = Object.keys(CATEGORY_LABELS);
 
@@ -31,16 +44,19 @@ export default function CreateCircle() {
   const { profile } = useProfile();
   const { reload } = useCircles();
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [tier, setTier] = useState('OPEN');
-  const [category, setCategory] = useState('OTHER');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [tier, setTier] = useState("OPEN");
+  const [category, setCategory] = useState("OTHER");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   const verified = profile?.isVerified ?? false;
   const canSubmit =
-    verified && name.trim().length >= 3 && name.trim().length <= NAME_MAX && !submitting;
+    verified &&
+    name.trim().length >= 3 &&
+    name.trim().length <= NAME_MAX &&
+    !submitting;
 
   async function onCreate() {
     if (!canSubmit) return;
@@ -57,9 +73,11 @@ export default function CreateCircle() {
       router.replace(`/circles/${circle.publicShortId}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) {
-        setError('Only verified accounts can create circles.');
+        setError("Only verified accounts can create circles.");
       } else {
-        setError(e instanceof ApiError ? e.message : 'Couldn’t create the circle.');
+        setError(
+          e instanceof ApiError ? e.message : "Couldn’t create the circle."
+        );
       }
     } finally {
       setSubmitting(false);
@@ -70,7 +88,7 @@ export default function CreateCircle() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
       >
         <View style={styles.gutter}>
           <ScreenHeader title="New circle" />
@@ -85,13 +103,24 @@ export default function CreateCircle() {
             <View
               style={[
                 styles.notice,
-                { backgroundColor: colors.surface, borderColor: colors.warning },
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.warning,
+                },
               ]}
             >
-              <Ionicons name="shield-outline" size={18} color={colors.warning} />
-              <AppText variant="footnote" color="textMuted" style={styles.noticeText}>
-                Creating a circle needs a verified account. You can still browse and join circles
-                without it.
+              <Ionicons
+                name="shield-outline"
+                size={18}
+                color={colors.warning}
+              />
+              <AppText
+                variant="footnote"
+                color="textMuted"
+                style={styles.noticeText}
+              >
+                Creating a circle needs a verified account. You can still browse
+                and join circles without it.
               </AppText>
             </View>
           ) : null}
@@ -136,7 +165,7 @@ export default function CreateCircle() {
                 ]}
               >
                 <Ionicons
-                  name={on ? 'radio-button-on' : 'radio-button-off'}
+                  name={on ? "radio-button-on" : "radio-button-off"}
                   size={18}
                   color={on ? colors.brand : colors.textFaint}
                 />
@@ -155,31 +184,15 @@ export default function CreateCircle() {
             Category
           </AppText>
           <View style={styles.smallGap} />
-          <View style={styles.cats}>
-            {CATEGORIES.map((c) => {
-              const on = category === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => setCategory(c)}
-                  style={[
-                    styles.catChip,
-                    {
-                      backgroundColor: on ? colors.brand : colors.surface,
-                      borderColor: on ? colors.brand : colors.border,
-                    },
-                  ]}
-                >
-                  <AppText
-                    variant="caption"
-                    style={{ color: on ? colors.textOnBrand : colors.textMuted }}
-                  >
-                    {CATEGORY_LABELS[c]}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Dropdown
+            label="Category"
+            value={category}
+            onChange={setCategory}
+            options={CATEGORIES.map((c) => ({
+              value: c,
+              label: CATEGORY_LABELS[c],
+            }))}
+          />
 
           {error ? (
             <AppText variant="footnote" color="danger" style={styles.error}>
@@ -208,7 +221,7 @@ const styles = StyleSheet.create({
   gap: { height: spacing[7] },
   smallGap: { height: spacing[3] },
   notice: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing[3],
     padding: spacing[4],
     borderRadius: radius.md,
@@ -217,8 +230,8 @@ const styles = StyleSheet.create({
   },
   noticeText: { flex: 1 },
   tierRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: spacing[3],
     padding: spacing[4],
     borderRadius: radius.md,
@@ -226,7 +239,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing[3],
   },
   tierText: { flex: 1, gap: 2 },
-  cats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  cats: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
   catChip: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],

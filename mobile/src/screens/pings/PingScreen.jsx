@@ -410,7 +410,7 @@ export default function ThreadScreen() {
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <BackButton />
         <View style={styles.headerCenter}>
-          <Avatar name={counterpart?.displayName} size={32} />
+          <Avatar uri={counterpart?.avatar} name={counterpart?.displayName} size={32} />
           <AppText variant="bodyStrong" numberOfLines={1}>
             {name}
           </AppText>
@@ -444,7 +444,7 @@ export default function ThreadScreen() {
         </View>
       ) : mode === 'request' ? (
         <View style={styles.requestPane}>
-          <Avatar name={counterpart?.displayName} size={72} />
+          <Avatar uri={counterpart?.avatar} name={counterpart?.displayName} size={72} />
           <AppText variant="title" align="center">
             {name}
           </AppText>

@@ -1,24 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from '@/lib/router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Img as Image } from '@/components/Img';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { KinnredMark } from '@/components/KinnredMark';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { BackButton } from '@/components/BackButton';
-import { Chip } from '@/components/Chip';
-import { PingComposeSheet } from '@/components/PingComposeSheet';
-import { ReportSheet } from '@/components/ReportSheet';
-import { getPublicProfile, likeProfile, LOOKING_FOR_LABELS } from '@/lib/users-api';
-import { usePings } from '@/lib/pings';
-import { useProfile } from '@/lib/profile';
-import LinearGradient from 'react-native-linear-gradient';
-import { onRealtime } from '@/lib/realtime';
-import { ApiError } from '@/lib/api';
-import { gradients, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/theme';
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useLocalSearchParams, useRouter } from "@/lib/router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Img as Image } from "@/components/Img";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { KinnredMark } from "@/components/KinnredMark";
+import { PhotoCarousel } from "@/components/PhotoCarousel";
+import { AppText } from "@/components/AppText";
+import { Button } from "@/components/Button";
+import { BackButton } from "@/components/BackButton";
+import { Chip } from "@/components/Chip";
+import { PingComposeSheet } from "@/components/PingComposeSheet";
+import { ReportSheet } from "@/components/ReportSheet";
+import {
+  getPublicProfile,
+  likeProfile,
+  LOOKING_FOR_LABELS,
+} from "@/lib/users-api";
+import { usePings } from "@/lib/pings";
+import { useProfile } from "@/lib/profile";
+import LinearGradient from "react-native-linear-gradient";
+import { onRealtime } from "@/lib/realtime";
+import { ApiError } from "@/lib/api";
+import { gradients, radius, spacing } from "@/theme/tokens";
+import { useTheme } from "@/theme/theme";
 
 export default function PublicProfileScreen() {
   const { colors } = useTheme();
@@ -30,11 +41,10 @@ export default function PublicProfileScreen() {
   const { reload: reloadPings } = usePings();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(0);
   const [composeOpen, setComposeOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [blockedViaReport, setBlockedViaReport] = useState(false);
-  const [pingState, setPingState] = useState('idle');
+  const [pingState, setPingState] = useState("idle");
   const { profile: me } = useProfile();
   // Your own card opens this screen too (client spec: "as other people see
   // it"). Built from your own profile, following your lock setting, so it
@@ -61,8 +71,12 @@ export default function PublicProfileScreen() {
   const photosLocked = !!profile?.photosBlurred;
   const showPhotos = !!profile && !photosLocked && profile.photos.length > 0;
   const aesthetics = profile?.aesthetics ?? [];
-  const gallery = showPhotos ? profile.photos : aesthetics;
-  const activePhoto = gallery[page] ?? gallery[0] ?? null;
+  // D-096: photos and aesthetics together in one auto-playing carousel.
+  const gallery = useMemo(
+    () => (showPhotos ? [...profile.photos, ...aesthetics] : aesthetics),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile?.photos, profile?.aesthetics, showPhotos]
+  );
   const { width } = useWindowDimensions();
   const heroSize = Math.round(Math.min(width, 520));
 
@@ -82,10 +96,10 @@ export default function PublicProfileScreen() {
       .catch((e) => {
         setError(
           e instanceof ApiError && e.status === 404
-            ? 'This profile isn’t available.'
+            ? "This profile isn’t available."
             : e instanceof ApiError
             ? e.message
-            : 'Couldn’t load this profile.',
+            : "Couldn’t load this profile."
         );
       });
   }, [shortId, me]);
@@ -93,9 +107,9 @@ export default function PublicProfileScreen() {
   // If they accept the ping while we're still looking at their profile.
   const pingedPingId = useRef(null);
   useEffect(() => {
-    const off = onRealtime('ping:accepted', (e) => {
+    const off = onRealtime("ping:accepted", (e) => {
       if (e.by.publicShortId === shortId || e.pingId === pingedPingId.current) {
-        setPingState('connected');
+        setPingState("connected");
       }
     });
     return off;
@@ -103,13 +117,17 @@ export default function PublicProfileScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      <SafeAreaView edges={['top']} style={styles.headerFloat}>
+      <SafeAreaView edges={["top"]} style={styles.headerFloat}>
         <BackButton />
       </SafeAreaView>
 
       {error ? (
         <View style={styles.center}>
-          <Ionicons name="person-remove-outline" size={28} color={colors.textFaint} />
+          <Ionicons
+            name="person-remove-outline"
+            size={28}
+            color={colors.textFaint}
+          />
           <AppText variant="callout" color="textMuted" align="center">
             {error}
           </AppText>
@@ -134,12 +152,8 @@ export default function PublicProfileScreen() {
               },
             ]}
           >
-            {activePhoto ? (
-              <Image
-                source={{ uri: activePhoto.url }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-              />
+            {gallery.length ? (
+              <PhotoCarousel items={gallery} size={heroSize} />
             ) : (
               <View style={StyleSheet.absoluteFill}>
                 <LinearGradient
@@ -149,8 +163,8 @@ export default function PublicProfileScreen() {
                   style={StyleSheet.absoluteFill}
                 />
                 <View style={styles.center}>
-                  <AppText variant="display" style={{ color: '#FFFFFF' }}>
-                    {(profile.displayName ?? 'K').slice(0, 1).toUpperCase()}
+                  <AppText variant="display" style={{ color: "#FFFFFF" }}>
+                    {(profile.displayName ?? "K").slice(0, 1).toUpperCase()}
                   </AppText>
                 </View>
               </View>
@@ -160,45 +174,26 @@ export default function PublicProfileScreen() {
               <View style={[styles.lockNote, { backgroundColor: colors.bg }]}>
                 <Ionicons name="lock-closed" size={13} color={colors.text} />
                 <AppText variant="caption" color="textMuted">
-                  {gallery.length ? 'Photos locked · showing aesthetics' : 'Photos locked'}
+                  {gallery.length
+                    ? "Photos locked · showing aesthetics"
+                    : "Photos locked"}
                 </AppText>
               </View>
             ) : null}
           </View>
 
-          {gallery.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.thumbs}
-            >
-              {gallery.map((photo, i) => (
-                <Pressable
-                  key={photo.id}
-                  onPress={() => setPage(i)}
-                  style={[
-                    styles.thumb,
-                    {
-                      borderColor: i === page ? colors.brand : colors.border,
-                    },
-                  ]}
-                >
-                  <Image
-                    source={{ uri: photo.url }}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="cover"
-                  />
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
-
           {isSelf ? (
-            <View style={[styles.selfNote, { backgroundColor: colors.brandSoft }]}>
+            <View
+              style={[styles.selfNote, { backgroundColor: colors.brandSoft }]}
+            >
               <Ionicons name="eye-outline" size={15} color={colors.brand} />
-              <AppText variant="footnote" color="brand" style={styles.selfNoteText}>
+              <AppText
+                variant="footnote"
+                color="brand"
+                style={styles.selfNoteText}
+              >
                 This is how others see your profile
-                {photosLocked ? ' — your photos are locked.' : '.'}
+                {photosLocked ? " — your photos are locked." : "."}
               </AppText>
             </View>
           ) : null}
@@ -206,10 +201,14 @@ export default function PublicProfileScreen() {
           <View style={styles.body}>
             <View style={styles.nameRow}>
               <AppText variant="title" numberOfLines={1} style={styles.name}>
-                {profile.displayName ?? 'Someone nearby'}
+                {profile.displayName ?? "Someone nearby"}
               </AppText>
               {profile.isVerified ? (
-                <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={20}
+                  color={colors.success}
+                />
               ) : null}
             </View>
             <AppText variant="subhead" color="textMuted">
@@ -220,6 +219,24 @@ export default function PublicProfileScreen() {
               <AppText variant="caption" color="textFaint">
                 @{profile.username}
               </AppText>
+            ) : null}
+            {/* D-096: their upcoming plans, titles only. */}
+            {profile.plans?.length ? (
+              <View style={styles.plansRow}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={13}
+                  color={colors.brand}
+                />
+                <AppText
+                  variant="caption"
+                  color="textMuted"
+                  numberOfLines={1}
+                  style={styles.flex1}
+                >
+                  {profile.plans.map((p) => p.title).join(" · ")}
+                </AppText>
+              </View>
             ) : null}
             {profile.bio ? (
               <Section title="About">
@@ -239,23 +256,6 @@ export default function PublicProfileScreen() {
               </Section>
             ) : null}
 
-            {/* Aesthetics below the photos when photos are showing (D-085);
-                when photos are locked they are already the hero above. */}
-            {showPhotos && aesthetics.length > 0 ? (
-              <Section title="Aesthetics">
-                <View style={styles.aesthetics}>
-                  {aesthetics.map((a) => (
-                    <Image
-                      key={a.id}
-                      source={{ uri: a.url }}
-                      style={[styles.aesthetic, { backgroundColor: colors.surface }]}
-                      contentFit="cover"
-                    />
-                  ))}
-                </View>
-              </Section>
-            ) : null}
-
             {profile.lookingFor.length > 0 ? (
               <Section title="Looking for">
                 <View style={styles.chips}>
@@ -268,7 +268,10 @@ export default function PublicProfileScreen() {
 
             {isSelf ? (
               <View style={styles.cta}>
-                <Button label="Edit in Myspace" onPress={() => router.push('/myspace')} />
+                <Button
+                  label="Edit in Myspace"
+                  onPress={() => router.push("/myspace")}
+                />
               </View>
             ) : (
               <View style={styles.cta}>
@@ -277,35 +280,50 @@ export default function PublicProfileScreen() {
                   <Pressable
                     onPress={toggleLike}
                     accessibilityRole="button"
-                    accessibilityLabel={profile.likedByMe ? 'Remove your like' : 'Like profile'}
+                    accessibilityLabel={
+                      profile.likedByMe ? "Remove your like" : "Like profile"
+                    }
                     style={({ pressed }) => [
                       styles.heartBtn,
                       {
-                        backgroundColor: profile.likedByMe ? colors.heart : colors.brandSoft,
+                        backgroundColor: profile.likedByMe
+                          ? colors.heart
+                          : colors.brandSoft,
                         transform: [{ scale: pressed ? 0.92 : 1 }],
                       },
                     ]}
                   >
                     <KinnredMark
                       size={24}
-                      color={profile.likedByMe ? '#FFFFFF' : colors.heart}
+                      color={profile.likedByMe ? "#FFFFFF" : colors.heart}
                       weight={2.2}
                       filled={profile.likedByMe}
                     />
                   </Pressable>
                   <View style={styles.ctaMain}>
-                    {pingState === 'connected' ? (
-                      <Button label="Open chat" onPress={() => router.replace('/pings')} />
-                    ) : pingState === 'pending' ? (
-                      <Button label="Ping sent" variant="secondary" disabled onPress={() => {}} />
+                    {pingState === "connected" ? (
+                      <Button
+                        label="Open chat"
+                        onPress={() => router.replace("/pings")}
+                      />
+                    ) : pingState === "pending" ? (
+                      <Button
+                        label="Ping sent"
+                        variant="secondary"
+                        disabled
+                        onPress={() => {}}
+                      />
                     ) : (
-                      <Button label="Ping" onPress={() => setComposeOpen(true)} />
+                      <Button
+                        label="Ping"
+                        onPress={() => setComposeOpen(true)}
+                      />
                     )}
                   </View>
                 </View>
-                {pingState === 'pending' ? (
+                {pingState === "pending" ? (
                   <AppText variant="caption" color="textFaint" align="center">
-                    Waiting for {profile.displayName ?? 'them'} to accept.
+                    Waiting for {profile.displayName ?? "them"} to accept.
                   </AppText>
                 ) : null}
                 <Button
@@ -324,9 +342,9 @@ export default function PublicProfileScreen() {
         <ReportSheet
           visible={reportOpen}
           target={{
-            type: 'USER',
+            type: "USER",
             id: profile.publicShortId,
-            label: profile.displayName ?? 'this person',
+            label: profile.displayName ?? "this person",
           }}
           blockShortId={profile.publicShortId}
           onClose={() => {
@@ -344,17 +362,17 @@ export default function PublicProfileScreen() {
         <PingComposeSheet
           visible={composeOpen}
           toPublicShortId={profile.publicShortId}
-          toName={profile.displayName ?? 'them'}
+          toName={profile.displayName ?? "them"}
           onClose={() => setComposeOpen(false)}
           onSent={({ pingId, state }) => {
             setComposeOpen(false);
             pingedPingId.current = pingId;
             void reloadPings();
-            if (state === 'ACCEPTED') {
-              setPingState('connected');
+            if (state === "ACCEPTED") {
+              setPingState("connected");
               router.push(`/pings/${pingId}`);
             } else {
-              setPingState('pending');
+              setPingState("pending");
             }
           }}
         />
@@ -377,15 +395,15 @@ function Section({ title, children }) {
 function titleCase(s) {
   return s
     .toLowerCase()
-    .split('_')
+    .split("_")
     .map((w) => w[0]?.toUpperCase() + w.slice(1))
-    .join(' ');
+    .join(" ");
 }
 
 const styles = StyleSheet.create({
   selfNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing[2],
     marginHorizontal: spacing[6],
     marginTop: spacing[4],
@@ -393,11 +411,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   selfNoteText: { flex: 1 },
-  aesthetics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
-  aesthetic: { width: '31%', aspectRatio: 1, borderRadius: radius.md },
+  aesthetics: { flexDirection: "row", flexWrap: "wrap", gap: spacing[3] },
+  aesthetic: { width: "31%", aspectRatio: 1, borderRadius: radius.md },
   root: { flex: 1 },
   headerFloat: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     zIndex: 10,
@@ -406,12 +424,19 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     gap: spacing[4],
     padding: spacing[8],
   },
-  hero: { overflow: 'hidden', alignSelf: 'center' },
+  hero: { overflow: "hidden", alignSelf: "center" },
+  plansRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+  flex1: { flexShrink: 1 },
   thumbs: {
     gap: spacing[3],
     paddingHorizontal: spacing[6],
@@ -422,36 +447,36 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: radius.md,
     borderWidth: 2,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   body: {
     paddingHorizontal: spacing[6],
     paddingTop: spacing[6],
     gap: spacing[3],
   },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
   name: { flexShrink: 1 },
   section: { marginTop: spacing[7], gap: spacing[4] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing[3] },
   lockNote: {
-    position: 'absolute',
+    position: "absolute",
     top: spacing[8],
     right: spacing[5],
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 5,
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],
     borderRadius: radius.pill,
   },
   cta: { marginTop: spacing[9], gap: spacing[3] },
-  ctaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  ctaRow: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
   ctaMain: { flex: 1 },
   heartBtn: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

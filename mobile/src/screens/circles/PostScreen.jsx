@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -7,23 +7,28 @@ import {
   StyleSheet,
   TextInput,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { AppText } from '@/components/AppText';
-import { BackButton } from '@/components/BackButton';
-import { KeyboardAware } from '@/components/KeyboardAware';
-import { RingAvatar } from '@/components/RingAvatar';
-import { timeAgo } from '@/components/CirclePostCard';
-import { ApiError } from '@/lib/api';
-import { addComment, deleteComment, getComments, getPost } from '@/lib/circles-api';
-import { useProfile } from '@/lib/profile';
-import { useLocalSearchParams, useRouter } from '@/lib/router';
-import { radius, spacing, typeScale } from '@/theme/tokens';
-import { useTheme } from '@/theme/theme';
-import { noWebOutline } from '@/theme/web';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { AppText } from "@/components/AppText";
+import { BackButton } from "@/components/BackButton";
+import { KeyboardAware } from "@/components/KeyboardAware";
+import { RingAvatar } from "@/components/RingAvatar";
+import { timeAgo } from "@/components/CirclePostCard";
+import { ApiError } from "@/lib/api";
+import {
+  addComment,
+  deleteComment,
+  getComments,
+  getPost,
+} from "@/lib/circles-api";
+import { useProfile } from "@/lib/profile";
+import { useLocalSearchParams, useRouter } from "@/lib/router";
+import { radius, spacing, typeScale } from "@/theme/tokens";
+import { useTheme } from "@/theme/theme";
+import { noWebOutline } from "@/theme/web";
 
-const EMOJI = ['❤️', '🙌', '🔥', '👏', '😍', '😂', '😮', '😢'];
+const EMOJI = ["❤️", "🙌", "🔥", "👏", "😍", "😂", "😮", "😢"];
 const nameOf = (p) => p?.displayName ?? `@${p?.publicShortId}`;
 
 /**
@@ -64,23 +69,27 @@ export default function PostScreen() {
   const [post, setPost] = useState(null);
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
-  const [text, setText] = useState(emoji ?? '');
+  const [text, setText] = useState(emoji ?? "");
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   const list = useRef(null);
   const input = useRef(null);
   const rows = useMemo(() => threaded(items), [items]);
 
-  const myAvatar = profile?.photos?.[0]?.url ?? profile?.aesthetics?.[0]?.url ?? null;
+  const myAvatar =
+    profile?.photos?.[0]?.url ?? profile?.aesthetics?.[0]?.url ?? null;
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [p, c] = await Promise.all([getPost(shortId, postId), getComments(shortId, postId)]);
+      const [p, c] = await Promise.all([
+        getPost(shortId, postId),
+        getComments(shortId, postId),
+      ]);
       setPost(p);
       setItems(c.comments);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t load comments.');
+      setError(e instanceof ApiError ? e.message : "Couldn’t load comments.");
       setItems((cur) => cur ?? []);
     }
   }, [shortId, postId]);
@@ -89,7 +98,7 @@ export default function PostScreen() {
   useEffect(() => {
     setPost(null);
     setItems(null);
-    setText(emoji ?? '');
+    setText(emoji ?? "");
     setReplyTo(null);
     void load();
   }, [load, emoji]);
@@ -103,14 +112,19 @@ export default function PostScreen() {
     setSending(true);
     setError(null);
     try {
-      const parentId = replyTo ? (replyTo.parentId ?? replyTo.id) : undefined;
+      const parentId = replyTo ? replyTo.parentId ?? replyTo.id : undefined;
       const c = await addComment(shortId, postId, body, parentId);
-      setText('');
+      setText("");
       setItems((cur) => [...(cur ?? []), c]);
-      if (!replyTo) requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+      if (!replyTo)
+        requestAnimationFrame(() =>
+          list.current?.scrollToEnd({ animated: true })
+        );
       setReplyTo(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t send your comment.');
+      setError(
+        e instanceof ApiError ? e.message : "Couldn’t send your comment."
+      );
     } finally {
       setSending(false);
     }
@@ -118,19 +132,24 @@ export default function PostScreen() {
 
   function confirmDelete(c) {
     if (!c.canDelete) return;
-    Alert.alert('Delete comment?', c.body.slice(0, 120), [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert("Delete comment?", c.body.slice(0, 120), [
+      { text: "Cancel", style: "cancel" },
       {
-        text: 'Delete',
-        style: 'destructive',
+        text: "Delete",
+        style: "destructive",
         onPress: async () => {
           try {
             await deleteComment(shortId, postId, c.id);
             // Deleting a comment removes its replies too.
-            setItems((cur) => (cur ?? []).filter((x) => x.id !== c.id && x.parentId !== c.id));
+            setItems((cur) =>
+              (cur ?? []).filter((x) => x.id !== c.id && x.parentId !== c.id)
+            );
             if (replyTo?.id === c.id) setReplyTo(null);
           } catch (e) {
-            Alert.alert('Couldn’t delete', e instanceof ApiError ? e.message : 'Try again.');
+            Alert.alert(
+              "Couldn’t delete",
+              e instanceof ApiError ? e.message : "Try again."
+            );
           }
         },
       },
@@ -146,7 +165,9 @@ export default function PostScreen() {
 
   function cancelReply() {
     if (replyTo) {
-      const tag = `@${replyTo.author.displayName ?? replyTo.author.publicShortId} `;
+      const tag = `@${
+        replyTo.author.displayName ?? replyTo.author.publicShortId
+      } `;
       setText((t) => (t.startsWith(tag) ? t.slice(tag.length) : t));
     }
     setReplyTo(null);
@@ -164,8 +185,11 @@ export default function PostScreen() {
         />
         <View style={styles.commentBody}>
           <AppText variant="body">
-            <AppText variant="bodyStrong" onPress={() => openProfile(post.author.publicShortId)}>
-              {nameOf(post.author)}{' '}
+            <AppText
+              variant="bodyStrong"
+              onPress={() => openProfile(post.author.publicShortId)}
+            >
+              {nameOf(post.author)}{" "}
             </AppText>
             {post.body}
           </AppText>
@@ -177,7 +201,10 @@ export default function PostScreen() {
     ) : null;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={[styles.safe, { backgroundColor: colors.bg }]}
+    >
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <BackButton />
         <AppText variant="headline" style={styles.headerTitle}>
@@ -202,7 +229,11 @@ export default function PostScreen() {
               <>
                 {caption}
                 {error ? (
-                  <AppText variant="footnote" color="danger" style={styles.error}>
+                  <AppText
+                    variant="footnote"
+                    color="danger"
+                    style={styles.error}
+                  >
                     {error}
                   </AppText>
                 ) : null}
@@ -243,15 +274,27 @@ export default function PostScreen() {
                     </AppText>
                   </View>
                   <AppText variant="body">{item.body}</AppText>
-                  <Pressable onPress={() => startReply(item)} hitSlop={8} style={styles.replyBtn}>
-                    <AppText variant="caption" color="textMuted" style={styles.bold}>
+                  <Pressable
+                    onPress={() => startReply(item)}
+                    hitSlop={8}
+                    style={styles.replyBtn}
+                  >
+                    <AppText
+                      variant="caption"
+                      color="textMuted"
+                      style={styles.bold}
+                    >
                       Reply
                     </AppText>
                   </Pressable>
                 </View>
                 {item.canDelete ? (
                   <Pressable onPress={() => confirmDelete(item)} hitSlop={10}>
-                    <Ionicons name="trash-outline" size={15} color={colors.textFaint} />
+                    <Ionicons
+                      name="trash-outline"
+                      size={15}
+                      color={colors.textFaint}
+                    />
                   </Pressable>
                 ) : null}
               </Pressable>
@@ -260,21 +303,42 @@ export default function PostScreen() {
         )}
 
         <View
-          style={[styles.composer, { borderTopColor: colors.border, backgroundColor: colors.bg }]}
+          style={[
+            styles.composer,
+            { borderTopColor: colors.border, backgroundColor: colors.bg },
+          ]}
         >
           {replyTo ? (
-            <View style={[styles.replyBar, { backgroundColor: colors.brandSoft }]}>
-              <AppText variant="footnote" color="textMuted" style={styles.flex} numberOfLines={1}>
-                Replying to <AppText variant="footnote" style={styles.bold}>{nameOf(replyTo.author)}</AppText>
+            <View
+              style={[styles.replyBar, { backgroundColor: colors.brandSoft }]}
+            >
+              <AppText
+                variant="footnote"
+                color="textMuted"
+                style={styles.flex}
+                numberOfLines={1}
+              >
+                Replying to{" "}
+                <AppText variant="footnote" style={styles.bold}>
+                  {nameOf(replyTo.author)}
+                </AppText>
               </AppText>
-              <Pressable onPress={cancelReply} hitSlop={10} accessibilityLabel="Cancel reply">
+              <Pressable
+                onPress={cancelReply}
+                hitSlop={10}
+                accessibilityLabel="Cancel reply"
+              >
                 <Ionicons name="close" size={18} color={colors.textMuted} />
               </Pressable>
             </View>
           ) : null}
           <View style={styles.emojiRow}>
             {EMOJI.map((e) => (
-              <Pressable key={e} onPress={() => setText((t) => t + e)} hitSlop={6}>
+              <Pressable
+                key={e}
+                onPress={() => setText((t) => t + e)}
+                hitSlop={6}
+              >
                 <AppText style={styles.emoji}>{e}</AppText>
               </Pressable>
             ))}
@@ -286,18 +350,23 @@ export default function PostScreen() {
                 ref={input}
                 value={text}
                 onChangeText={setText}
-                autoFocus={focus === true || focus === 'true'}
+                autoFocus={focus === true || focus === "true"}
                 placeholder={
                   replyTo
                     ? `Reply to ${nameOf(replyTo.author)}…`
                     : post
-                      ? `Add a comment for ${nameOf(post.author)}…`
-                      : 'Add a comment…'
+                    ? `Add a comment for ${nameOf(post.author)}…`
+                    : "Add a comment…"
                 }
                 placeholderTextColor={colors.textFaint}
                 maxLength={500}
                 multiline
-                style={[typeScale.body, styles.input, { color: colors.text }, noWebOutline]}
+                style={[
+                  typeScale.body,
+                  styles.input,
+                  { color: colors.text },
+                  noWebOutline,
+                ]}
               />
               <Pressable
                 onPress={send}
@@ -308,7 +377,10 @@ export default function PostScreen() {
                 {sending ? (
                   <ActivityIndicator color={colors.brand} />
                 ) : (
-                  <AppText variant="bodyStrong" color={text.trim() ? 'brand' : 'textFaint'}>
+                  <AppText
+                    variant="bodyStrong"
+                    color={text.trim() ? "brand" : "textFaint"}
+                  >
                     Post
                   </AppText>
                 )}
@@ -325,18 +397,18 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { flex: 1, textAlign: 'center' },
+  headerTitle: { flex: 1, textAlign: "center" },
   headerSide: { width: 36 },
   loader: { marginTop: spacing[9] },
   listContent: { paddingBottom: spacing[6], flexGrow: 1 },
   caption: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing[3],
     padding: spacing[4],
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -344,25 +416,25 @@ const styles = StyleSheet.create({
   },
   error: { paddingHorizontal: spacing[4], paddingTop: spacing[3] },
   comment: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing[3],
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
   },
   commentBody: { flex: 1, gap: 2 },
   reply: { paddingLeft: spacing[4] + 46, paddingVertical: spacing[2] },
-  replyBtn: { alignSelf: 'flex-start', marginTop: 2, paddingVertical: 2 },
+  replyBtn: { alignSelf: "flex-start", marginTop: 2, paddingVertical: 2 },
   replyBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing[2],
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],
     borderRadius: radius.md,
   },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  bold: { fontWeight: '700' },
-  empty: { alignItems: 'center', gap: spacing[2], marginTop: spacing[10] },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
+  bold: { fontWeight: "700" },
+  empty: { alignItems: "center", gap: spacing[2], marginTop: spacing[10] },
   emptyEmoji: { fontSize: 40 },
   composer: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -372,16 +444,16 @@ const styles = StyleSheet.create({
     gap: spacing[3],
   },
   emojiRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingHorizontal: spacing[2],
   },
   emoji: { fontSize: 24 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
   inputPill: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing[3],
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderRadius: radius.pill,
