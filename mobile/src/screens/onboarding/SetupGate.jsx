@@ -10,6 +10,12 @@ import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { updateLocation } from '@/lib/grid-api';
 import { getCurrentLocation, hasLocationPermission } from '@/lib/location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setBootReady } from '@/lib/bootReady';
+
+// Set once this phone has sent a location; after that the app opens straight
+// away and refreshes the position in the background.
+const SHARED_KEY = 'kinnred.locationShared.v1';
 import { useProfile } from '@/lib/profile';
 import { updateProfile } from '@/lib/users-api';
 import { gradients, radius, spacing, typeScale } from '@/theme/tokens';
@@ -37,20 +43,23 @@ export function SetupGate({ children }) {
   const sent = useRef(false);
 
   /** Reads one fix and stores it. Returns true when the server has it. */
-  const shareLocation = useCallback(async () => {
+  const shareLocation = useCallback(async (quiet = false) => {
     const loc = await getCurrentLocation();
     if (!loc.ok) {
-      setBlocked(loc.reason === 'blocked');
-      setLocError(loc.message);
+      if (!quiet) {
+        setBlocked(loc.reason === 'blocked');
+        setLocError(loc.message);
+      }
       return false;
     }
     try {
       await updateLocation(loc.lat, loc.lng);
       sent.current = true;
-      setLocError(null);
+      if (!quiet) setLocError(null);
+      AsyncStorage.setItem(SHARED_KEY, '1').catch(() => {});
       return true;
     } catch (e) {
-      setLocError(e instanceof ApiError ? e.message : 'Couldn’t save your location. Try again.');
+      if (!quiet) setLocError(e instanceof ApiError ? e.message : 'Couldn’t save your location. Try again.');
       return false;
     }
   }, []);
@@ -61,10 +70,20 @@ export function SetupGate({ children }) {
       setLocation('needed');
       return;
     }
-    // Allowed (or iOS, where asking is the check): send a fresh position once
-    // per app session, quietly. If that fails, show the screen with the reason.
     if (sent.current) {
       setLocation('ok');
+      return;
+    }
+    // Shared before on this phone: open immediately, refresh quietly.
+    let sharedBefore = false;
+    try {
+      sharedBefore = (await AsyncStorage.getItem(SHARED_KEY)) === '1';
+    } catch {
+      sharedBefore = false;
+    }
+    if (sharedBefore && allowed) {
+      setLocation('ok');
+      void shareLocation(true);
       return;
     }
     setLocation((await shareLocation()) ? 'ok' : 'needed');
@@ -91,6 +110,11 @@ export function SetupGate({ children }) {
     setLocBusy(false);
     if (ok) setLocation('ok');
   }
+
+  const showingBlank = (loading && !profile) || (!(profile && !profile.displayName?.trim()) && location === 'checking');
+  useEffect(() => {
+    if (!showingBlank) setBootReady(true);
+  }, [showingBlank]);
 
   if (loading && !profile) return <Blank />;
   if (profile && !profile.displayName?.trim()) {

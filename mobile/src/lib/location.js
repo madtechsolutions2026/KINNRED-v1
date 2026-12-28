@@ -4,10 +4,6 @@ import Geolocation from '@react-native-community/geolocation';
 Geolocation.setRNConfiguration({
   skipPermissionRequests: false,
   authorizationLevel: 'whenInUse',
-  // Google's fused location (Play Services): works with approximate permission
-  // and indoors. The plain Android network provider often returns nothing on
-  // phones without Google network location, which caused "request timed out".
-  // Falls back to the Android provider automatically when Play Services is missing.
   locationProvider: 'playServices',
 });
 
@@ -38,24 +34,63 @@ async function requestPermission() {
   });
 }
 
-function readPosition(options) {
+function readPosition(options, provider, limitMs) {
+  Geolocation.setRNConfiguration({
+    skipPermissionRequests: false,
+    authorizationLevel: 'whenInUse',
+    locationProvider: provider,
+  });
   return new Promise((resolve, reject) => {
-    Geolocation.getCurrentPosition(resolve, reject, options);
+    let done = false;
+    // Our own deadline: the fused provider ignores `timeout` and can wait forever.
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      reject({ code: 3, message: 'Location request timed out' });
+    }, limitMs);
+    Geolocation.getCurrentPosition(
+      (pos) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(pos);
+      },
+      (err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(err);
+      },
+      options,
+    );
   });
 }
 
 /**
- * Two tries: a quick low-power fix (a recent cached position is fine), then a
- * stronger request if the first one timed out or found nothing. A permission
- * error is never retried.
+ * Up to three quick tries, about 20 seconds at most:
+ *  1. Google fused location (Wi-Fi and cell towers, works with approximate
+ *     permission indoors); a position from the last 30 minutes is accepted
+ *     instantly.
+ *  2. Android's own network provider.
+ *  3. Fused again, any cached position from the last day.
+ * A permission error is never retried.
  */
 async function currentPosition() {
-  try {
-    return await readPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 });
-  } catch (e) {
-    if (e?.code === 1) throw e;
+  const tries = [
+    ['playServices', { enableHighAccuracy: true, maximumAge: 30 * 60 * 1000, interval: 1000, fastestInterval: 500, timeout: 9000 }, 9000],
+    ['android', { enableHighAccuracy: false, maximumAge: 30 * 60 * 1000, timeout: 7000 }, 7500],
+    ['playServices', { enableHighAccuracy: false, maximumAge: 24 * 60 * 60 * 1000, interval: 1000, timeout: 4000 }, 4000],
+  ];
+  let last;
+  for (const [provider, options, limit] of tries) {
+    try {
+      return await readPosition(options, provider, limit);
+    } catch (e) {
+      if (e?.code === 1) throw e;
+      last = e;
+    }
   }
-  return readPosition({ enableHighAccuracy: true, timeout: 25000, maximumAge: 10 * 60 * 1000 });
+  throw last;
 }
 
 /**
