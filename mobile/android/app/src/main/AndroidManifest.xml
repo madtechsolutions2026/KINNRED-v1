@@ -8,6 +8,10 @@
        push notifications could not show on Android 13+. Coarse only: the
        Grid needs neighbourhood-level position and the server fuzzes it. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- D-095: precise location lets GPS answer when network location is off
+       (coarse alone timed out on some phones). The person can still pick
+       "Approximate" in the prompt; the server fuzzes either way. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <application

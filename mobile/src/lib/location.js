@@ -10,7 +10,11 @@ Geolocation.setRNConfiguration({
 /** Whether location is already allowed, without showing a prompt. */
 export async function hasLocationPermission() {
   if (Platform.OS === 'android') {
-    return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
+    const P = PermissionsAndroid.PERMISSIONS;
+    return (
+      (await PermissionsAndroid.check(P.ACCESS_COARSE_LOCATION)) ||
+      (await PermissionsAndroid.check(P.ACCESS_FINE_LOCATION))
+    );
   }
   return null; // iOS has no silent check here; callers ask instead.
 }
@@ -19,12 +23,14 @@ let blockedForever = false;
 
 async function requestPermission() {
   if (Platform.OS === 'android') {
-    const result = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
-    );
+    const P = PermissionsAndroid.PERMISSIONS;
+    const R = PermissionsAndroid.RESULTS;
+    // Ask for both: Android shows one prompt with "Precise" and "Approximate".
+    const res = await PermissionsAndroid.requestMultiple([P.ACCESS_FINE_LOCATION, P.ACCESS_COARSE_LOCATION]);
+    const granted = res[P.ACCESS_COARSE_LOCATION] === R.GRANTED || res[P.ACCESS_FINE_LOCATION] === R.GRANTED;
     // "Don't ask again": the prompt will never show again, only Settings helps.
-    blockedForever = result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
-    return result === PermissionsAndroid.RESULTS.GRANTED;
+    blockedForever = !granted && res[P.ACCESS_COARSE_LOCATION] === R.NEVER_ASK_AGAIN;
+    return granted;
   }
   return new Promise((resolve) => {
     Geolocation.requestAuthorization(
@@ -80,6 +86,8 @@ async function currentPosition() {
     ['playServices', { enableHighAccuracy: true, maximumAge: 30 * 60 * 1000, interval: 1000, fastestInterval: 500, timeout: 9000 }, 9000],
     ['android', { enableHighAccuracy: false, maximumAge: 30 * 60 * 1000, timeout: 7000 }, 7500],
     ['playServices', { enableHighAccuracy: false, maximumAge: 24 * 60 * 60 * 1000, interval: 1000, timeout: 4000 }, 4000],
+    // GPS, only works with precise permission; slower but needs no network location.
+    ['android', { enableHighAccuracy: true, maximumAge: 30 * 60 * 1000, timeout: 15000 }, 15500],
   ];
   const notes = [];
   for (const [provider, options, limit] of tries) {
