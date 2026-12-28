@@ -1277,8 +1277,20 @@ export class CirclesService {
       shortId,
       postId,
     );
+    let parentId: string | null = null;
+    if (dto.parentId) {
+      const parent = await this.prisma.circlePostComment.findUnique({
+        where: { id: dto.parentId },
+        select: { id: true, postId: true, parentId: true },
+      });
+      if (!parent || parent.postId !== post.id) {
+        throw new NotFoundException('Comment not found');
+      }
+      // One level of threads: replying to a reply joins its thread.
+      parentId = parent.parentId ?? parent.id;
+    }
     const row = await this.prisma.circlePostComment.create({
-      data: { postId: post.id, authorId: userId, body: dto.body },
+      data: { postId: post.id, authorId: userId, body: dto.body, parentId },
       select: this.COMMENT_SELECT,
     });
     const avatars = await this.avatarsFor(userId, [userId]);
@@ -1349,6 +1361,7 @@ export class CirclesService {
   private readonly COMMENT_SELECT = {
     id: true,
     body: true,
+    parentId: true,
     createdAt: true,
     authorId: true,
     author: {
@@ -1367,6 +1380,7 @@ export class CirclesService {
     return {
       id: c.id,
       body: c.body,
+      parentId: c.parentId ?? null,
       createdAt: c.createdAt,
       author: {
         publicShortId: c.author.publicShortId,
@@ -1948,6 +1962,7 @@ type CommentRow = Prisma.CirclePostCommentGetPayload<{
   select: {
     id: true;
     body: true;
+    parentId: true;
     createdAt: true;
     authorId: true;
     author: {

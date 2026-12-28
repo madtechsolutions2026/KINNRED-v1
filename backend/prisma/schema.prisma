@@ -1316,10 +1316,16 @@ model CirclePostComment {
 
   body String
 
+  /// D-094: a reply points at the top-level comment it answers (one level deep).
+  parentId String?             @map("parent_id")
+  parent   CirclePostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  CirclePostComment[] @relation("CommentReplies")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([postId, createdAt])
   @@index([authorId])
+  @@index([parentId])
   @@map("circle_post_comments")
 }
 

@@ -1,30 +1,17 @@
-import { useEffect, useState } from 'react';
+
 import { View, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DefaultTheme, DarkTheme, NavigationContainer } from '@react-navigation/native';
 import BootSplash from 'react-native-bootsplash';
 import { ThemeProvider, useTheme } from '@/theme/theme';
-import { AuthProvider, useAuth } from '@/lib/auth';
-import { AppSplash } from '@/components/AppSplash';
+import { AuthProvider } from '@/lib/auth';
 import { navigationRef, notifyNavigationState } from '@/lib/router';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { hotUpdater } from '@/lib/hotUpdater';
-import { isBootReady, subscribeBootReady } from '@/lib/bootReady';
 
 function Navigation() {
   const { colors, scheme } = useTheme();
-  const { status } = useAuth();
-  const [navReady, setNavReady] = useState(false);
-  const [gateReady, setGateReady] = useState(isBootReady());
-  const [capped, setCapped] = useState(false);
-  useEffect(() => subscribeBootReady(setGateReady), []);
-  useEffect(() => {
-    // Never keep the splash longer than this, whatever is still loading.
-    const t = setTimeout(() => setCapped(true), 8000);
-    return () => clearTimeout(t);
-  }, []);
-  const signedIn = status === 'signedIn';
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   // Matching the navigation theme to ours avoids a white flash between screens.
   const navTheme = { ...base, colors: { ...base.colors, background: colors.bg, card: colors.bg } };
@@ -40,16 +27,13 @@ function Navigation() {
         theme={navTheme}
         onReady={() => {
           notifyNavigationState();
-          setNavReady(true);
-          // The native splash hands straight over to the full-screen brand
-          // splash below, which stays until sign-in has been checked.
-          void BootSplash.hide({ fade: false });
+          // No animated splash: the native launch screen fades straight into the app.
+          void BootSplash.hide({ fade: true });
         }}
         onStateChange={notifyNavigationState}
       >
         <RootNavigator />
       </NavigationContainer>
-      <AppSplash ready={capped || (navReady && status !== 'loading' && (!signedIn || gateReady))} />
     </>
   );
 }

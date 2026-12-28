@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,8 +30,32 @@ const nameOf = (p) => p?.displayName ?? `@${p?.publicShortId}`;
  * A post's comments, full screen (D-087). The caption sits on top like the
  * first comment; the message box is pinned above the keyboard with a row of
  * quick emoji. Tap a picture or name to open that person's profile; hold your
- * own comment (any comment, as a circle admin) to delete it.
+ * own comment (any comment, as a circle admin) to delete it. Tap Reply under a
+ * comment to answer it; replies sit indented under the comment they answer
+ * (one level deep, D-094).
  */
+
+/** Top-level comments in order, each followed by its replies. */
+function threaded(items) {
+  if (!items) return items;
+  const ids = new Set(items.map((c) => c.id));
+  const replies = new Map();
+  const tops = [];
+  for (const c of items) {
+    if (c.parentId && ids.has(c.parentId)) {
+      if (!replies.has(c.parentId)) replies.set(c.parentId, []);
+      replies.get(c.parentId).push(c);
+    } else {
+      tops.push(c);
+    }
+  }
+  const out = [];
+  for (const t of tops) {
+    out.push({ ...t, isReply: false });
+    for (const r of replies.get(t.id) ?? []) out.push({ ...r, isReply: true });
+  }
+  return out;
+}
 export default function PostScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -42,7 +66,10 @@ export default function PostScreen() {
   const [error, setError] = useState(null);
   const [text, setText] = useState(emoji ?? '');
   const [sending, setSending] = useState(false);
+  const [replyTo, setReplyTo] = useState(null);
   const list = useRef(null);
+  const input = useRef(null);
+  const rows = useMemo(() => threaded(items), [items]);
 
   const myAvatar = profile?.photos?.[0]?.url ?? profile?.aesthetics?.[0]?.url ?? null;
 
@@ -63,6 +90,7 @@ export default function PostScreen() {
     setPost(null);
     setItems(null);
     setText(emoji ?? '');
+    setReplyTo(null);
     void load();
   }, [load, emoji]);
 
@@ -75,10 +103,12 @@ export default function PostScreen() {
     setSending(true);
     setError(null);
     try {
-      const c = await addComment(shortId, postId, body);
+      const parentId = replyTo ? (replyTo.parentId ?? replyTo.id) : undefined;
+      const c = await addComment(shortId, postId, body, parentId);
       setText('');
       setItems((cur) => [...(cur ?? []), c]);
-      requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+      if (!replyTo) requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+      setReplyTo(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Couldn’t send your comment.');
     } finally {
@@ -96,13 +126,30 @@ export default function PostScreen() {
         onPress: async () => {
           try {
             await deleteComment(shortId, postId, c.id);
-            setItems((cur) => (cur ?? []).filter((x) => x.id !== c.id));
+            // Deleting a comment removes its replies too.
+            setItems((cur) => (cur ?? []).filter((x) => x.id !== c.id && x.parentId !== c.id));
+            if (replyTo?.id === c.id) setReplyTo(null);
           } catch (e) {
             Alert.alert('Couldn’t delete', e instanceof ApiError ? e.message : 'Try again.');
           }
         },
       },
     ]);
+  }
+
+  function startReply(c) {
+    setReplyTo(c);
+    const tag = `@${c.author.displayName ?? c.author.publicShortId} `;
+    setText((t) => (t.startsWith(tag) ? t : tag + t));
+    requestAnimationFrame(() => input.current?.focus());
+  }
+
+  function cancelReply() {
+    if (replyTo) {
+      const tag = `@${replyTo.author.displayName ?? replyTo.author.publicShortId} `;
+      setText((t) => (t.startsWith(tag) ? t.slice(tag.length) : t));
+    }
+    setReplyTo(null);
   }
 
   const caption =
@@ -145,7 +192,7 @@ export default function PostScreen() {
         ) : (
           <FlatList
             ref={list}
-            data={items}
+            data={rows}
             keyExtractor={(c) => c.id}
             style={styles.flex}
             contentContainerStyle={styles.listContent}
@@ -174,12 +221,12 @@ export default function PostScreen() {
               <Pressable
                 onLongPress={() => confirmDelete(item)}
                 delayLongPress={350}
-                style={styles.comment}
+                style={[styles.comment, item.isReply && styles.reply]}
               >
                 <RingAvatar
                   uri={item.author.avatar}
                   name={item.author.displayName}
-                  size={34}
+                  size={item.isReply ? 26 : 34}
                   onPress={() => openProfile(item.author.publicShortId)}
                 />
                 <View style={styles.commentBody}>
@@ -196,6 +243,11 @@ export default function PostScreen() {
                     </AppText>
                   </View>
                   <AppText variant="body">{item.body}</AppText>
+                  <Pressable onPress={() => startReply(item)} hitSlop={8} style={styles.replyBtn}>
+                    <AppText variant="caption" color="textMuted" style={styles.bold}>
+                      Reply
+                    </AppText>
+                  </Pressable>
                 </View>
                 {item.canDelete ? (
                   <Pressable onPress={() => confirmDelete(item)} hitSlop={10}>
@@ -210,6 +262,16 @@ export default function PostScreen() {
         <View
           style={[styles.composer, { borderTopColor: colors.border, backgroundColor: colors.bg }]}
         >
+          {replyTo ? (
+            <View style={[styles.replyBar, { backgroundColor: colors.brandSoft }]}>
+              <AppText variant="footnote" color="textMuted" style={styles.flex} numberOfLines={1}>
+                Replying to <AppText variant="footnote" style={styles.bold}>{nameOf(replyTo.author)}</AppText>
+              </AppText>
+              <Pressable onPress={cancelReply} hitSlop={10} accessibilityLabel="Cancel reply">
+                <Ionicons name="close" size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          ) : null}
           <View style={styles.emojiRow}>
             {EMOJI.map((e) => (
               <Pressable key={e} onPress={() => setText((t) => t + e)} hitSlop={6}>
@@ -221,10 +283,17 @@ export default function PostScreen() {
             <RingAvatar uri={myAvatar} name={profile?.displayName} size={34} />
             <View style={[styles.inputPill, { borderColor: colors.border }]}>
               <TextInput
+                ref={input}
                 value={text}
                 onChangeText={setText}
                 autoFocus={focus === true || focus === 'true'}
-                placeholder={post ? `Add a comment for ${nameOf(post.author)}…` : 'Add a comment…'}
+                placeholder={
+                  replyTo
+                    ? `Reply to ${nameOf(replyTo.author)}…`
+                    : post
+                      ? `Add a comment for ${nameOf(post.author)}…`
+                      : 'Add a comment…'
+                }
                 placeholderTextColor={colors.textFaint}
                 maxLength={500}
                 multiline
@@ -281,6 +350,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   commentBody: { flex: 1, gap: 2 },
+  reply: { paddingLeft: spacing[4] + 46, paddingVertical: spacing[2] },
+  replyBtn: { alignSelf: 'flex-start', marginTop: 2, paddingVertical: 2 },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderRadius: radius.md,
+  },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   bold: { fontWeight: '700' },
   empty: { alignItems: 'center', gap: spacing[2], marginTop: spacing[10] },

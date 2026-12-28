@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
  * The Kinnred mark: three concentric rings ("people nearby, rippling out").
  * Drawn with views so it scales crisply at any size and takes any colour.
  */
-export function KinnredMark({ size = 24, color = '#FFFFFF', weight }) {
+export function KinnredMark({ size = 24, color = '#FFFFFF', weight, filled = true }) {
   const w = weight ?? Math.max(1.5, size * 0.07);
   const ring = (d) => ({
     position: 'absolute',
@@ -18,7 +18,7 @@ export function KinnredMark({ size = 24, color = '#FFFFFF', weight }) {
     <View style={[styles.box, { width: size, height: size }]}>
       <View style={ring(size)} />
       <View style={ring(size * 0.66)} />
-      <View style={[ring(size * 0.3), { backgroundColor: color }]} />
+      <View style={[ring(size * 0.3), filled ? { backgroundColor: color } : null]} />
     </View>
   );
 }

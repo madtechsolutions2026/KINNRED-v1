@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from '@/lib/router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Img as Image } from '@/components/Img';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { KinnredMark } from '@/components/KinnredMark';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { BackButton } from '@/components/BackButton';
@@ -285,10 +286,11 @@ export default function PublicProfileScreen() {
                       },
                     ]}
                   >
-                    <Ionicons
-                      name={profile.likedByMe ? 'heart' : 'heart-outline'}
+                    <KinnredMark
                       size={24}
                       color={profile.likedByMe ? '#FFFFFF' : colors.heart}
+                      weight={2.2}
+                      filled={profile.likedByMe}
                     />
                   </Pressable>
                   <View style={styles.ctaMain}>

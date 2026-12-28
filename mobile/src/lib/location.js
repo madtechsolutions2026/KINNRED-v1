@@ -81,16 +81,18 @@ async function currentPosition() {
     ['android', { enableHighAccuracy: false, maximumAge: 30 * 60 * 1000, timeout: 7000 }, 7500],
     ['playServices', { enableHighAccuracy: false, maximumAge: 24 * 60 * 60 * 1000, interval: 1000, timeout: 4000 }, 4000],
   ];
-  let last;
+  const notes = [];
   for (const [provider, options, limit] of tries) {
     try {
       return await readPosition(options, provider, limit);
     } catch (e) {
       if (e?.code === 1) throw e;
-      last = e;
+      notes.push(`${provider === 'android' ? 'android' : 'google'}: ${e?.message ?? 'failed'}`);
     }
   }
-  throw last;
+  // Preview builds show what each try said, so a failure can be diagnosed.
+  const err = { code: 3, message: 'Location request timed out', detail: notes.join(' · ') };
+  throw err;
 }
 
 /**
@@ -127,14 +129,14 @@ export async function getCurrentLocation() {
       return {
         ok: false,
         reason: 'unavailable',
-        message: 'Location services are turned off on this device.',
+        message: `Location services are turned off on this device.${e?.message ? `\n\n${e.message}` : ''}`,
       };
     }
     if (e?.code === 3) {
       return {
         ok: false,
         reason: 'timeout',
-        message: 'Couldn’t find your location. Check that Location is on, move near a window, and tap Try again.',
+        message: `Couldn’t find your location. Check that Location is on, move near a window, and tap Try again.${e?.detail ? `\n\n${e.detail}` : ''}`,
       };
     }
     return {

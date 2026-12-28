@@ -168,10 +168,11 @@ export default function LikesScreen() {
                   { backgroundColor: item.likedBack ? colors.heart : colors.brandSoft },
                 ]}
               >
-                <Ionicons
-                  name={item.likedBack ? 'heart' : 'heart-outline'}
+                <KinnredMark
                   size={20}
                   color={item.likedBack ? '#FFFFFF' : colors.heart}
+                  weight={2}
+                  filled={item.likedBack}
                 />
               </Pressable>
             </Pressable>

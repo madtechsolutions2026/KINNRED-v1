@@ -1,6 +1,7 @@
 import { memo, useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { KinnredMark } from './KinnredMark';
 import LinearGradient from 'react-native-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -129,7 +130,9 @@ export const CirclePostCard = memo(function CirclePostCard({
 
   const heartOverlay = (
     <Animated.View pointerEvents="none" style={[styles.bigHeart, bigHeart]}>
-      <Ionicons name="heart" size={104} color="#FFFFFF" style={styles.heartShadow} />
+      <View style={styles.heartShadow}>
+        <KinnredMark size={96} color="#FFFFFF" weight={6} />
+      </View>
     </Animated.View>
   );
 
@@ -227,11 +230,7 @@ export const CirclePostCard = memo(function CirclePostCard({
           accessibilityLabel={liked ? 'Unlike' : 'Like'}
         >
           <Animated.View style={btnStyle}>
-            <Ionicons
-              name={liked ? 'heart' : 'heart-outline'}
-              size={28}
-              color={liked ? colors.heart : colors.text}
-            />
+            <KinnredMark size={26} color={liked ? colors.heart : colors.text} weight={2.2} filled={liked} />
           </Animated.View>
         </Pressable>
         <Pressable onPress={() => onOpenComments(post)} hitSlop={10} accessibilityLabel="Comments">
@@ -370,9 +369,10 @@ const styles = StyleSheet.create({
   counterText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   bigHeart: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   heartShadow: {
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowRadius: 20,
-    textShadowOffset: { width: 0, height: 4 },
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
   },
   textCard: {
     alignItems: 'center',

@@ -130,8 +130,12 @@ export function getComments(shortId, postId, opts = {}) {
   return authedFetch(`/circles/${shortId}/posts/${postId}/comments${q ? `?${q}` : ''}`);
 }
 
-export const addComment = (shortId, postId, body) =>
-  authedFetch(`/circles/${shortId}/posts/${postId}/comments`, { method: 'POST', body: { body } });
+/** `parentId` makes it a reply (D-094); replies are one level deep. */
+export const addComment = (shortId, postId, body, parentId) =>
+  authedFetch(`/circles/${shortId}/posts/${postId}/comments`, {
+    method: 'POST',
+    body: parentId ? { body, parentId } : { body },
+  });
 
 export const deleteComment = (shortId, postId, commentId) =>
   authedFetch(`/circles/${shortId}/posts/${postId}/comments/${commentId}`, { method: 'DELETE' });
