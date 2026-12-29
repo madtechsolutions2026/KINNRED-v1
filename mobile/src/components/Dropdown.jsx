@@ -94,7 +94,7 @@ export function Dropdown({
                     <Pressable
                       key={item.value}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
+                      accessibilityState={{ selected: !!on }}
                       onPress={() => {
                         setOpen(false);
                         onChange?.(item.value);

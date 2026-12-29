@@ -114,7 +114,7 @@ function Tab({ tab, selected, badge, onPress }) {
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={tab.label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       style={styles.item}
     >

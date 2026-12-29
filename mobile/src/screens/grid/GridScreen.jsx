@@ -223,7 +223,7 @@ export default function GridScreen() {
                 key={f.label}
                 accessibilityRole="button"
                 accessibilityLabel={f.label + " filter"}
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ selected: !!active }}
                 onPress={() => select(f)}
                 style={[
                   styles.chip,

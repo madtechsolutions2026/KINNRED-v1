@@ -46,7 +46,7 @@ export function Button({
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!isInert, busy: loading }}
+      accessibilityState={{ disabled: !!isInert, busy: !!loading }}
       disabled={isInert}
       onPress={handlePress}
       onPressIn={() => {

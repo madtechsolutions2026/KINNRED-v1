@@ -72,7 +72,7 @@ export default function DesignPreview() {
               onPress={() => setActive(label)}
               accessibilityRole="button"
               accessibilityLabel={label + ' preview filter'}
-              accessibilityState={{ selected: active === label }}
+              accessibilityState={{ selected: !!(active === label) }}
               style={[
                 styles.chip,
                 {

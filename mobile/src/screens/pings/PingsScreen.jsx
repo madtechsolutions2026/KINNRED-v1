@@ -108,7 +108,7 @@ function Segment({ label, count, active, onPress }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: !!active }}
       onPress={onPress}
       style={[styles.segment, { backgroundColor: active ? colors.bgElevated : 'transparent' }]}
     >

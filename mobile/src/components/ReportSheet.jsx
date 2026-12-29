@@ -121,7 +121,7 @@ export function ReportSheet({ visible, target, blockShortId, onClose, onDone }) 
                     <Pressable
                       key={r.value}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ selected: !!selected }}
                       onPress={() => setReason(r.value)}
                       style={[
                         styles.reason,

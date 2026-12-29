@@ -322,7 +322,7 @@ function Seg({ label, active, onPress }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: !!active }}
       onPress={onPress}
       style={[styles.seg, { backgroundColor: active ? colors.bgElevated : 'transparent' }]}
     >

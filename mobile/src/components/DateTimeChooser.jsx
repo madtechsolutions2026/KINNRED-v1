@@ -97,7 +97,7 @@ export function DateTimeChooser({ value, onChange }) {
     },
   ];
 
-  const sameDay = (a, b) => a && b && a.getTime() === b.getTime();
+  const sameDay = (a, b) => !!(a && b && a.getTime() === b.getTime());
   const isToday = !day || sameDay(day, today);
 
   return (
@@ -117,7 +117,7 @@ export function DateTimeChooser({ value, onChange }) {
               key={d.getTime()}
               onPress={() => pickDay(d)}
               accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: !!active }}
               accessibilityLabel={d.toDateString()}
               style={[...chip(active, false), styles.dayChip]}
             >
@@ -162,7 +162,7 @@ export function DateTimeChooser({ value, onChange }) {
               disabled={past}
               onPress={() => pickHour(h)}
               accessibilityRole="button"
-              accessibilityState={{ selected: active, disabled: past }}
+              accessibilityState={{ selected: !!active, disabled: !!past }}
               style={chip(active, past)}
             >
               <AppText
@@ -187,7 +187,7 @@ export function DateTimeChooser({ value, onChange }) {
               disabled={past}
               onPress={() => pickMinute(m)}
               accessibilityRole="button"
-              accessibilityState={{ selected: active, disabled: past }}
+              accessibilityState={{ selected: !!active, disabled: !!past }}
               style={[...chip(active, past), styles.minuteChip]}
             >
               <AppText

@@ -2463,3 +2463,17 @@ popup now follows the pattern of `AnimatedSheet`, the one sheet known to work on
 `statusBarTranslucent` + `navigationBarTranslucent`, and the plan popup wraps its content in its
 own `SafeAreaProvider` (the library's documented setup for Modals).
 
+
+## D-099 — accessibilityState values must be real booleans (2026-12-30)
+
+**Context.** "Create a plan" closed the app. Reproduced on an emulator with Logcat:
+`ReactNativeJNI: Error while converting prop 'accessibilityState': Value is null, expected a
+boolean`, then the process is killed (SIG 9). On React Native 0.86's new architecture, a null in
+`accessibilityState` is a native crash that no JS error boundary can catch. The cause was
+DateTimeChooser (D-096): `sameDay(a, b)` returned `a && b && …`, i.e. `null` when no date was
+picked yet, and that value went straight into `accessibilityState.selected`. D-098's popup
+changes were not the cause.
+
+**Decision.** Every `accessibilityState` value in the app is coerced with `!!`, and `sameDay`
+returns a boolean. Rule going forward: never pass a possibly-null/undefined value into
+`accessibilityState` (or any boolean native prop).
