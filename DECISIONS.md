@@ -2498,3 +2498,11 @@ stay on the plan itself.
 Client asked for the Discover tab's horizontal row of category chips to become a dropdown, matching
 the create/settings screens (D-096). Uses the shared `Dropdown` with "All categories" (empty value,
 meaning no filter) first, then every category.
+
+## D-103 — Empty-chat text drawn outside the inverted list (2026-12-30)
+
+"You're connected. Say hi." (1:1 chat) and the empty circle-chat line rendered mirrored, at the
+bottom, in the faint colour. They lived in `ListEmptyComponent` of an `inverted` FlatList with a
+`scaleY: -1` counter-flip, but on RN 0.86 Android the inverted list flips both axes, so the text
+came out horizontally mirrored. The empty text is now an overlay outside the list (shown when
+there are no messages, `pointerEvents="none"`), in `textMuted` for legibility.

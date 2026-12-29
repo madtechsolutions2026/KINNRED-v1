@@ -143,48 +143,51 @@ export default function CircleChatScreen() {
         <KeyboardAware
           style={styles.flex}
         >
-          <FlatList
-            style={styles.flex}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            data={messages}
-            keyExtractor={(m) => m.id}
-            inverted
-            contentContainerStyle={styles.messages}
-            showsVerticalScrollIndicator={false}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.3}
-            ListFooterComponent={
-              loadingMore ? (
-                <ActivityIndicator color={colors.textFaint} style={styles.morePad} />
-              ) : null
-            }
-            ListEmptyComponent={
-              <View style={styles.emptyThread}>
-                <AppText variant="footnote" color="textFaint" align="center">
+          <View style={styles.flex}>
+            <FlatList
+              style={styles.flex}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              data={messages}
+              keyExtractor={(m) => m.id}
+              inverted
+              contentContainerStyle={styles.messages}
+              showsVerticalScrollIndicator={false}
+              onEndReached={loadMore}
+              onEndReachedThreshold={0.3}
+              ListFooterComponent={
+                loadingMore ? (
+                  <ActivityIndicator color={colors.textFaint} style={styles.morePad} />
+                ) : null
+              }
+              renderItem={({ item, index }) => {
+                const prev = messages[index + 1];
+                const showSender =
+                  !item.mine && (!prev || prev.sender.publicShortId !== item.sender.publicShortId);
+                return (
+                  <Bubble
+                    message={item}
+                    showSender={showSender}
+                    onLongPress={() =>
+                      setReportTarget({
+                        type: 'CIRCLE_MESSAGE',
+                        id: item.id,
+                        label: 'this message',
+                      })
+                    }
+                  />
+                );
+              }}
+            />
+            {messages.length === 0 ? (
+              // Outside the inverted list, so it isn't drawn mirrored (D-103).
+              <View pointerEvents="none" style={styles.emptyOverlay}>
+                <AppText variant="footnote" color="textMuted" align="center">
                   {error ?? 'No messages yet. Start the conversation.'}
                 </AppText>
               </View>
-            }
-            renderItem={({ item, index }) => {
-              const prev = messages[index + 1];
-              const showSender =
-                !item.mine && (!prev || prev.sender.publicShortId !== item.sender.publicShortId);
-              return (
-                <Bubble
-                  message={item}
-                  showSender={showSender}
-                  onLongPress={() =>
-                    setReportTarget({
-                      type: 'CIRCLE_MESSAGE',
-                      id: item.id,
-                      label: 'this message',
-                    })
-                  }
-                />
-              );
-            }}
-          />
+            ) : null}
+          </View>
 
           {disabled ? (
             <View style={[styles.disabledBar, { borderTopColor: colors.border }]}>
@@ -284,6 +287,12 @@ function Bubble({ message, showSender, onLongPress }) {
 }
 
 const styles = StyleSheet.create({
+  emptyOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   safe: { flex: 1 },
   flex: { flex: 1 },
   header: {

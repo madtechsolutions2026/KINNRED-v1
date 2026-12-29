@@ -482,38 +482,41 @@ export default function ThreadScreen() {
         </View>
       ) : (
         <KeyboardAware style={styles.flex}>
-          <FlatList
-            style={styles.flex}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            data={messages}
-            keyExtractor={(m) => m.messageId}
-            inverted
-            contentContainerStyle={styles.messages}
-            showsVerticalScrollIndicator={false}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.3}
-            ListFooterComponent={
-              loadingMore ? (
-                <ActivityIndicator color={colors.textFaint} style={styles.morePad} />
-              ) : null
-            }
-            ListEmptyComponent={
-              <View style={styles.emptyThread}>
-                <AppText variant="footnote" color="textFaint" align="center">
+          <View style={styles.flex}>
+            <FlatList
+              style={styles.flex}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              data={messages}
+              keyExtractor={(m) => m.messageId}
+              inverted
+              contentContainerStyle={styles.messages}
+              showsVerticalScrollIndicator={false}
+              onEndReached={loadMore}
+              onEndReachedThreshold={0.3}
+              ListFooterComponent={
+                loadingMore ? (
+                  <ActivityIndicator color={colors.textFaint} style={styles.morePad} />
+                ) : null
+              }
+              renderItem={({ item, index }) => (
+                <Bubble
+                  message={item}
+                  onLongPress={() => onMessageLongPress(item)}
+                  onOpenImage={setViewer}
+                  showReceipt={item.sentByMe && index === messages.findIndex((m) => m.sentByMe)}
+                />
+              )}
+            />
+            {messages.length === 0 ? (
+              // Outside the inverted list, so it isn't drawn mirrored (D-103).
+              <View pointerEvents="none" style={styles.emptyOverlay}>
+                <AppText variant="footnote" color="textMuted" align="center">
                   You’re connected. Say hi.
                 </AppText>
               </View>
-            }
-            renderItem={({ item, index }) => (
-              <Bubble
-                message={item}
-                onLongPress={() => onMessageLongPress(item)}
-                onOpenImage={setViewer}
-                showReceipt={item.sentByMe && index === messages.findIndex((m) => m.sentByMe)}
-              />
-            )}
-          />
+            ) : null}
+          </View>
 
           <View
             style={[
@@ -668,6 +671,12 @@ function Bubble({ message, showReceipt, onLongPress, onOpenImage }) {
 }
 
 const styles = StyleSheet.create({
+  emptyOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   safe: { flex: 1 },
   flex: { flex: 1 },
   header: {
