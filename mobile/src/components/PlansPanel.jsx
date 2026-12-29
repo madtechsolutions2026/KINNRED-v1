@@ -10,7 +10,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { AppText } from "./AppText";
 import { DateTimeChooser } from "./DateTimeChooser";
@@ -373,66 +373,77 @@ function CreatePlanModal({ visible, onClose, onCreated }) {
     }
   }
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "web" ? undefined : "padding"}
-        >
-          <View style={styles.header}>
-            <AppText variant="title">Create a plan</AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close create plan"
-              onPress={onClose}
-            >
-              <Ionicons name="close" size={26} color={colors.text} />
-            </Pressable>
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.list, { gap: 20 }]}
+    // A Modal is its own native window on Android, outside the app's
+    // SafeAreaProvider, so it gets a provider of its own (D-098). Same
+    // translucent window setup as AnimatedSheet, which is known good.
+    <Modal
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "web" ? undefined : "padding"}
           >
-            <Field
-              label="What’s the plan?"
-              placeholder="Coffee and a good conversation"
-              value={title}
-              onChangeText={setTitle}
-              maxLength={80}
-            />
-            <Field
-              label="Public meeting place"
-              placeholder="Cafe name or public park"
-              hint="Pick a public venue. Avoid sharing a home address."
-              value={place}
-              onChangeText={setPlace}
-              maxLength={120}
-            />
-            <DateTimeChooser value={when} onChange={setWhen} />
-            <Field
-              label="A little more detail"
-              placeholder="What should people know?"
-              value={description}
-              onChangeText={setDescription}
-              maxLength={500}
-              multiline
-            />
-            {error && (
-              <AppText variant="footnote" color="danger">
-                {error}
-              </AppText>
-            )}
-            <Button
-              label="Publish plan"
-              onPress={() => void save()}
-              loading={saving}
-              disabled={
-                title.trim().length < 3 || place.trim().length < 3 || !when
-              }
-            />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+            <View style={styles.header}>
+              <AppText variant="title">Create a plan</AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close create plan"
+                onPress={onClose}
+              >
+                <Ionicons name="close" size={26} color={colors.text} />
+              </Pressable>
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={[styles.list, { gap: 20 }]}
+            >
+              <Field
+                label="What’s the plan?"
+                placeholder="Coffee and a good conversation"
+                value={title}
+                onChangeText={setTitle}
+                maxLength={80}
+              />
+              <Field
+                label="Public meeting place"
+                placeholder="Cafe name or public park"
+                hint="Pick a public venue. Avoid sharing a home address."
+                value={place}
+                onChangeText={setPlace}
+                maxLength={120}
+              />
+              <DateTimeChooser value={when} onChange={setWhen} />
+              <Field
+                label="A little more detail"
+                placeholder="What should people know?"
+                value={description}
+                onChangeText={setDescription}
+                maxLength={500}
+                multiline
+              />
+              {error && (
+                <AppText variant="footnote" color="danger">
+                  {error}
+                </AppText>
+              )}
+              <Button
+                label="Publish plan"
+                onPress={() => void save()}
+                loading={saving}
+                disabled={
+                  title.trim().length < 3 || place.trim().length < 3 || !when
+                }
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }

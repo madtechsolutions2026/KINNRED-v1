@@ -2455,3 +2455,11 @@ and an app that closes itself is worse than one that explains itself either way.
 
 **Revisit** if the error screen reports a cause outside the dropdown, or when a crash reporter
 (e.g. Sentry/Crashlytics) is added — that would replace the screenshot step.
+
+**Follow-up (same day).** "Create a plan" also closed the app. Its popup is a full-screen `Modal`
+with a `react-native-safe-area-context` SafeAreaView inside and no provider in that window, the
+same shape as the dropdown. A crash the JS guard cannot catch points at the native side, so every
+popup now follows the pattern of `AnimatedSheet`, the one sheet known to work on device:
+`statusBarTranslucent` + `navigationBarTranslucent`, and the plan popup wraps its content in its
+own `SafeAreaProvider` (the library's documented setup for Modals).
+
