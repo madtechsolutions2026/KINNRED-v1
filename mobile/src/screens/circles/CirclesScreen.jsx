@@ -16,6 +16,7 @@ import { AppText } from '@/components/AppText';
 import { CircleCard } from '@/components/CircleCard';
 import { useCircles } from '@/lib/circles';
 import { browseCircles, CATEGORY_LABELS } from '@/lib/circles-api';
+import { Dropdown } from '@/components/Dropdown';
 import { ApiError } from '@/lib/api';
 import { radius, spacing, typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
@@ -23,6 +24,11 @@ import { noWebOutline } from '@/theme/web';
 
 const PAGE = 20;
 const CATEGORIES = Object.keys(CATEGORY_LABELS);
+// D-102: the category filter is a dropdown, with "All categories" first.
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'All categories' },
+  ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
+];
 
 export default function CirclesIndex() {
   const router = useRouter();
@@ -167,34 +173,11 @@ export default function CirclesIndex() {
           </View>
 
           <View style={styles.catRow}>
-            <FlatList
-              horizontal
-              data={CATEGORIES}
-              keyExtractor={(c) => c}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.catContent}
-              renderItem={({ item }) => {
-                const on = category === item;
-                return (
-                  <Pressable
-                    onPress={() => setCategory(on ? null : item)}
-                    style={[
-                      styles.catChip,
-                      {
-                        backgroundColor: on ? colors.brand : colors.surface,
-                        borderColor: on ? colors.brand : colors.border,
-                      },
-                    ]}
-                  >
-                    <AppText
-                      variant="caption"
-                      style={{ color: on ? colors.textOnBrand : colors.textMuted }}
-                    >
-                      {CATEGORY_LABELS[item]}
-                    </AppText>
-                  </Pressable>
-                );
-              }}
+            <Dropdown
+              label="Category"
+              value={category ?? ''}
+              onChange={(v) => setCategory(v || null)}
+              options={CATEGORY_OPTIONS}
             />
           </View>
 
@@ -391,7 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   searchInput: { flex: 1, padding: 0 },
-  catRow: { marginTop: spacing[4] },
+  catRow: { marginTop: spacing[4], paddingHorizontal: spacing[6] },
   catContent: { paddingHorizontal: spacing[6], gap: spacing[2] },
   catChip: {
     paddingHorizontal: spacing[4],

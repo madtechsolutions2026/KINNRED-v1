@@ -2492,3 +2492,9 @@ Client asked for the plan name to show on profiles in the Grid, not only on the 
 plan title, or null, fetched with one `plan.findMany` for the whole page (no N+1). PersonCard shows
 it as a small "📅 title" line; your own card uses `profile.plans[0]`. Titles only — place and time
 stay on the plan itself.
+
+## D-102 — Circles category filter is a dropdown (2026-12-30)
+
+Client asked for the Discover tab's horizontal row of category chips to become a dropdown, matching
+the create/settings screens (D-096). Uses the shared `Dropdown` with "All categories" (empty value,
+meaning no filter) first, then every category.
