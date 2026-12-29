@@ -91,6 +91,7 @@ export default function GridScreen() {
             lookingFor: profile.lookingFor,
             distance: "You",
             online: true,
+            planTitle: profile.plans?.[0]?.title ?? null,
             photo: profile.photos[0] ?? null,
             // Your card shows what others see (client spec): locked photos are
             // replaced by your first aesthetic, or the placeholder.

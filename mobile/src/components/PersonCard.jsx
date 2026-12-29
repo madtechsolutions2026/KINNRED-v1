@@ -127,6 +127,11 @@ export const PersonCard = memo(function PersonCard({ person, onPress, width, isS
                 }[person.lookingFor[0]]
               : 'Nearby'}
         </AppText>
+        {person.planTitle ? (
+          <AppText numberOfLines={1} style={styles.plan}>
+            📅 {person.planTitle}
+          </AppText>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -228,6 +233,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16.3,
     fontFamily: 'LiberationSans',
+  },
+  plan: {
+    fontFamily: 'LiberationSans',
+    fontSize: 10,
+    lineHeight: 13,
+    marginTop: 2,
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
   subtitle: {
     fontFamily: 'LiberationSans',

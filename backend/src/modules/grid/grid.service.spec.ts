@@ -50,6 +50,7 @@ describe('GridService', () => {
   beforeEach(() => {
     prisma = {
       $queryRaw: jest.fn(),
+      plan: { findMany: jest.fn().mockResolvedValue([]) },
       $executeRaw: jest.fn().mockResolvedValue(1),
       userLocation: {
         findUnique: jest.fn().mockResolvedValue({ userId: 'viewer' }),

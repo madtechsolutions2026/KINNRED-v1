@@ -2477,3 +2477,18 @@ changes were not the cause.
 **Decision.** Every `accessibilityState` value in the app is coerced with `!!`, and `sameDay`
 returns a boolean. Rule going forward: never pass a possibly-null/undefined value into
 `accessibilityState` (or any boolean native prop).
+
+## D-100 — Native splash shows the Kinnred app icon (2026-12-30)
+
+The native BootSplash image (`res/drawable-*/bootsplash_logo.png`, rings over a grid) is replaced
+with the app icon (orange gradient, white spark) at ~46% of the splash canvas on the existing
+`#0b0b0f` background; `assets/bootsplash/logo*.png` updated to match so a regeneration keeps it.
+Native resources, so it needs a new APK (the OTA workflow refuses native changes).
+
+## D-101 — Next plan title on Grid cards (2026-12-30)
+
+Client asked for the plan name to show on profiles in the Grid, not only on the profile page
+(D-096). `GET /grid/nearby` results carry `planTitle`: the owner's next upcoming, non-cancelled
+plan title, or null, fetched with one `plan.findMany` for the whole page (no N+1). PersonCard shows
+it as a small "📅 title" line; your own card uses `profile.plans[0]`. Titles only — place and time
+stay on the plan itself.

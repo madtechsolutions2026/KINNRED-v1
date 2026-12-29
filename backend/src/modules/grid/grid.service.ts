@@ -178,6 +178,19 @@ export class GridService {
    * Photo access is resolved afterwards, in ONE batch call to VisibilityService
    * (§2.1). It is not, and must never be, a join.
    */
+  /** Next upcoming, non-cancelled plan title per owner (D-101). */
+  private async nextPlanTitles(ownerIds: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (!ownerIds.length) return out;
+    const plans = await this.prisma.plan.findMany({
+      where: { ownerId: { in: ownerIds }, cancelled: false, startsAt: { gte: new Date() } },
+      orderBy: { startsAt: 'asc' },
+      select: { ownerId: true, title: true },
+    });
+    for (const p of plans) if (!out.has(p.ownerId)) out.set(p.ownerId, p.title);
+    return out;
+  }
+
   async nearby(viewerId: string, query: NearbyQueryDto) {
     const radius = query.radiusMeters;
     const limit = query.limit ?? 25;
@@ -221,6 +234,10 @@ export class GridService {
       rows.map((r) => r.id),
     );
 
+    // Each person's next upcoming plan title, in one query for the page
+    // (D-101). Titles only, like the profile line (D-096).
+    const nextPlan = await this.nextPlanTitles(rows.map((r) => r.id));
+
     const results = await Promise.all(
       rows.map(async (row) => {
         const decision = decisions.get(row.id);
@@ -255,6 +272,7 @@ export class GridService {
           // Shown instead of a locked or missing photo (D-085). The app picks:
           // unlocked photo → photo; otherwise this; otherwise the placeholder.
           aesthetic: aesthetics[0] ?? null,
+          planTitle: nextPlan.get(row.id) ?? null,
         };
       }),
     );
