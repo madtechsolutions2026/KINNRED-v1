@@ -9,6 +9,9 @@ import { AuthProvider } from '@/lib/auth';
 import { navigationRef, notifyNavigationState } from '@/lib/router';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { hotUpdater } from '@/lib/hotUpdater';
+import { CrashGuard, installGlobalErrorHandler } from '@/components/CrashGuard';
+
+installGlobalErrorHandler();
 
 function Navigation() {
   const { colors, scheme } = useTheme();
@@ -46,7 +49,9 @@ function App() {
           <AuthProvider>
             <View style={{ flex: 1, backgroundColor: '#EDE7E1' }}>
               <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-                <Navigation />
+                <CrashGuard>
+                  <Navigation />
+                </CrashGuard>
               </View>
             </View>
           </AuthProvider>

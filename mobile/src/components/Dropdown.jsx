@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { AppText } from "./AppText";
 import { useTheme } from "@/theme/theme";
@@ -8,6 +8,12 @@ import { useTheme } from "@/theme/theme";
 /**
  * A select box (D-096): shows the chosen option; tapping opens a sheet with
  * the full list to pick from. `options` is [{ value, label }].
+ *
+ * Kept deliberately plain for Android (D-098): no safe-area view inside the
+ * Modal (a Modal is a separate native window with no SafeAreaProvider above
+ * it) and a ScrollView rather than a FlatList with initialScrollIndex, since
+ * the list is ~23 rows and the scroll-to-index needs a layout pass the sheet
+ * hasn't had yet when it opens.
  */
 export function Dropdown({
   value,
@@ -17,8 +23,10 @@ export function Dropdown({
   label,
 }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.value === value);
+  const list = Array.isArray(options) ? options : [];
+  const current = list.find((o) => o.value === value);
 
   return (
     <>
@@ -52,12 +60,16 @@ export function Dropdown({
         onRequestClose={() => setOpen(false)}
       >
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <SafeAreaView edges={["bottom"]} style={styles.sheetWrap}>
+          <View style={styles.sheetWrap}>
             <Pressable
               onPress={() => {}}
               style={[
                 styles.sheet,
-                { backgroundColor: colors.bg, borderColor: colors.border },
+                {
+                  backgroundColor: colors.bg,
+                  borderColor: colors.border,
+                  paddingBottom: 12 + (insets?.bottom ?? 0),
+                },
               ]}
             >
               <View style={styles.sheetHead}>
@@ -70,27 +82,20 @@ export function Dropdown({
                   <Ionicons name="close" size={22} color={colors.text} />
                 </Pressable>
               </View>
-              <FlatList
-                data={options}
-                keyExtractor={(o) => o.value}
-                initialScrollIndex={Math.max(
-                  0,
-                  options.findIndex((o) => o.value === value)
-                )}
-                getItemLayout={(_, i) => ({
-                  length: 52,
-                  offset: 52 * i,
-                  index: i,
-                })}
-                renderItem={({ item }) => {
+              <ScrollView
+                style={styles.list}
+                keyboardShouldPersistTaps="handled"
+              >
+                {list.map((item) => {
                   const on = item.value === value;
                   return (
                     <Pressable
+                      key={item.value}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
                       onPress={() => {
-                        onChange(item.value);
                         setOpen(false);
+                        onChange?.(item.value);
                       }}
                       style={({ pressed }) => [
                         styles.option,
@@ -121,10 +126,10 @@ export function Dropdown({
                       ) : null}
                     </Pressable>
                   );
-                }}
-              />
+                })}
+              </ScrollView>
             </Pressable>
-          </SafeAreaView>
+          </View>
         </Pressable>
       </Modal>
     </>
@@ -147,6 +152,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetWrap: { maxHeight: "75%" },
+  list: { flexGrow: 0 },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

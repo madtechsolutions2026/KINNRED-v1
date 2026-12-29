@@ -2433,3 +2433,25 @@ Tapping the link straight into the app needs a `kinnred://` intent filter, a nat
 **Tab bar.** The active tab was drawn as a square on Android because the gradient was not clipped; it is now a clipped gradient pill that slides between tabs with a spring, with a small icon bounce and haptic tick.
 
 **Splash.** A full-screen brand splash (vivid gradient, rippling rings mark, wordmark) covers the app until navigation is ready and sign-in has been checked, then zooms and fades. The native splash underneath is still the old dark placeholder; matching it needs an APK and waits for the next native release.
+
+## D-098 — Crash guard on screen, and a plainer category dropdown (2026-12-29)
+
+**Context.** Tapping "create circles" closed the app on the client's phone (1.1.3). A release
+build with no error handler turns any JavaScript error into a silent exit, so there was nothing to
+diagnose from, and no logcat was available. The create screen had changed in one place only: the
+category Dropdown (D-096), which renders a `react-native-safe-area-context` SafeAreaView inside a
+`Modal` (a separate native window with no SafeAreaProvider above it) and a FlatList opened at
+`initialScrollIndex`. Both are known sources of Android-only failures that jsdom tests do not show.
+
+**Decision.**
+1. Dropdown: plain View inside the Modal with bottom inset padding from `useSafeAreaInsets()`, and
+   a ScrollView of the ~23 options instead of the FlatList and scroll-to-index.
+2. `CrashGuard` (error boundary) around the navigation tree, plus a global handler in release
+   builds, so an error shows "Something went wrong" with the message and a Try again button
+   instead of closing the app. The message is what we ask users to screenshot.
+
+**Rejected.** Waiting for a logcat before changing anything: the client cannot easily get one,
+and an app that closes itself is worse than one that explains itself either way.
+
+**Revisit** if the error screen reports a cause outside the dropdown, or when a crash reporter
+(e.g. Sentry/Crashlytics) is added — that would replace the screenshot step.
