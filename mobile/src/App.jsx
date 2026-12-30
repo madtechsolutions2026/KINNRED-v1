@@ -8,10 +8,11 @@ import { ThemeProvider, useTheme } from '@/theme/theme';
 import { AuthProvider } from '@/lib/auth';
 import { navigationRef, notifyNavigationState } from '@/lib/router';
 import { RootNavigator } from '@/navigation/RootNavigator';
-import { hotUpdater } from '@/lib/hotUpdater';
+import { hotUpdater, startForegroundUpdateChecks } from '@/lib/hotUpdater';
 import { CrashGuard, installGlobalErrorHandler } from '@/components/CrashGuard';
 
 installGlobalErrorHandler();
+startForegroundUpdateChecks();
 
 function Navigation() {
   const { colors, scheme } = useTheme();

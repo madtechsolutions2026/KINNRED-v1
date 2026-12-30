@@ -2506,3 +2506,13 @@ bottom, in the faint colour. They lived in `ListEmptyComponent` of an `inverted`
 `scaleY: -1` counter-flip, but on RN 0.86 Android the inverted list flips both axes, so the text
 came out horizontally mirrored. The empty text is now an overlay outside the list (shown when
 there are no messages, `pointerEvents="none"`), in `textMuted` for legibility.
+
+## D-104 — Check for OTA updates on every return to the foreground (2026-12-30)
+
+Client wants pushed changes to reach phones without installing APKs. Pushes already publish as
+force updates (`-f`, reload as soon as downloaded), but the app only checked at a cold start, so a
+phone that kept Kinnred open or backgrounded never saw a push until it was killed and reopened —
+twice, since the launch that downloads only applies on the next start. Now `AppState` → `active`
+also runs `checkForUpdate` (≥ 60 s apart), downloads, and reloads when the update is forced.
+Native changes (android/, ios/, new native libraries, permissions) still need an APK and a
+versionName bump; the workflow refuses them.

@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { HotUpdater } from '@hot-updater/react-native';
 import { PRODUCTION_API_URL } from '@/lib/api';
 
@@ -26,3 +27,39 @@ export const hotUpdater = HotUpdater.init({
     console.warn('Hot Updater:', error);
   },
 });
+
+/**
+ * Also check whenever the app comes back to the foreground (D-104), not only
+ * at a cold start. Pushes publish as force updates, so a found update is
+ * downloaded and the app reloads straight away: a change pushed while
+ * someone has the app open reaches them the next time they switch back to
+ * it. Throttled to one check a minute; failures are ignored (the app keeps
+ * its current bundle). Release builds only.
+ */
+const MIN_GAP_MS = 60_000;
+let lastCheck = Date.now();
+let checking = false;
+
+async function checkNow() {
+  if (checking || Date.now() - lastCheck < MIN_GAP_MS) return;
+  checking = true;
+  lastCheck = Date.now();
+  try {
+    const update = await hotUpdater.checkForUpdate({ updateStrategy: 'appVersion' });
+    if (!update) return;
+    const ok = await update.updateBundle();
+    if (ok !== false && update.shouldForceUpdate) await hotUpdater.reload();
+  } catch (error) {
+    console.warn('Hot Updater (foreground):', error);
+  } finally {
+    checking = false;
+  }
+}
+
+export function startForegroundUpdateChecks() {
+  if (__DEV__) return () => {};
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state === 'active') void checkNow();
+  });
+  return () => sub.remove();
+}
