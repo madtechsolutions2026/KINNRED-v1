@@ -2516,3 +2516,9 @@ twice, since the launch that downloads only applies on the next start. Now `AppS
 also runs `checkForUpdate` (≥ 60 s apart), downloads, and reloads when the update is forced.
 Native changes (android/, ios/, new native libraries, permissions) still need an APK and a
 versionName bump; the workflow refuses them.
+
+## D-105 — Preview build shows "Kinnred" as its name (2026-12-30)
+
+The preview flavor's launcher label was "Kinnred Preview"; the client is showing the app to people
+and wants it to read "Kinnred". The preview build keeps its own app id (`app.kinnred.preview`), so
+it can still install beside the store build — only the label changed. Native resource → new APK.

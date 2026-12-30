@@ -116,7 +116,7 @@ android {
         preview {
             dimension "variant"
             applicationId "app.kinnred.preview"
-            resValue "string", "app_name", "Kinnred Preview"
+            resValue "string", "app_name", "Kinnred"
         }
         // Store build.
         production {
