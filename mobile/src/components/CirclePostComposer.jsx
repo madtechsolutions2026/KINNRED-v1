@@ -124,7 +124,11 @@ export function CirclePostComposer({ visible, circleShortId, onClose, onPosted }
           >
             {photos.map((p, i) => (
               <View key={p.path + i} style={styles.thumbWrap}>
-                <Image source={{ uri: p.path }} style={styles.thumb} contentFit="cover" />
+                <Image
+                  source={{ uri: p.path }}
+                  style={[styles.thumb, { backgroundColor: colors.surface }]}
+                  contentFit="contain"
+                />
                 <Pressable
                   onPress={() => setPhotos((cur) => cur.filter((_, j) => j !== i))}
                   hitSlop={8}

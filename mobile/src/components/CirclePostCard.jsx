@@ -33,11 +33,15 @@ export function timeAgo(iso, long = false) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-/** Instagram keeps photos between 4:5 portrait and 1.91:1 landscape. */
+/**
+ * Keep tall screenshots (e.g. 9:16) and wide photos readable without cutting
+ * off edges or text. Clamped between 0.56 (9:16) and 2.1 (panoramic) so a
+ * single image never takes over the entire feed scroll.
+ */
 function ratioOf(images) {
   const first = images?.[0];
-  if (!first?.width || !first?.height) return 4 / 5;
-  return Math.min(1.91, Math.max(0.8, first.width / first.height));
+  if (!first?.width || !first?.height) return 1;
+  return Math.min(2.1, Math.max(0.56, first.width / first.height));
 }
 
 const nameOf = (p) => p?.displayName ?? `@${p?.publicShortId}`;
@@ -187,7 +191,7 @@ export const CirclePostCard = memo(function CirclePostCard({
                 <Image
                   source={{ uri: item.url }}
                   style={{ width, height: mediaH, backgroundColor: colors.surfaceHover }}
-                  contentFit="cover"
+                  contentFit="contain"
                   transition={200}
                 />
               )}
