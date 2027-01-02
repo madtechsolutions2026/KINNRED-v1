@@ -127,6 +127,10 @@ function Segment({ label, count, active, onPress }) {
 
 function RequestsTab({ requests, sent, loading, onOpen, onAccept, onReject, onWithdraw }) {
   const { colors } = useTheme();
+  const router = useRouter();
+  const openProfile = (shortId) => {
+    if (shortId) router.push(`/grid/${encodeURIComponent(shortId)}`);
+  };
 
   if (loading && requests.length === 0 && sent.length === 0) {
     return <Empty icon="hourglass-outline" text="Loading…" />;
@@ -162,7 +166,12 @@ function RequestsTab({ requests, sent, loading, onOpen, onAccept, onReject, onWi
               key={s.pingId}
               style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              <Avatar uri={s.to.avatar} name={s.to.displayName} size={44} />
+              <Avatar
+                uri={s.to.avatar}
+                name={s.to.displayName}
+                size={44}
+                onPress={() => openProfile(s.to.publicShortId)}
+              />
               <View style={styles.rowBody}>
                 <AppText variant="bodyStrong" numberOfLines={1}>
                   {s.to.displayName ?? `@${s.to.publicShortId}`}
@@ -186,6 +195,7 @@ function RequestsTab({ requests, sent, loading, onOpen, onAccept, onReject, onWi
 
 function RequestRow({ request, onOpen, onAccept, onReject }) {
   const { colors } = useTheme();
+  const router = useRouter();
   return (
     <Pressable
       onPress={onOpen}
@@ -198,7 +208,14 @@ function RequestRow({ request, onOpen, onAccept, onReject }) {
       ]}
     >
       <View style={styles.requestTop}>
-        <Avatar uri={request.from.avatar} name={request.from.displayName} size={44} />
+        <Avatar
+          uri={request.from.avatar}
+          name={request.from.displayName}
+          size={44}
+          onPress={() =>
+            router.push(`/grid/${encodeURIComponent(request.from.publicShortId)}`)
+          }
+        />
         <View style={styles.rowBody}>
           <AppText variant="bodyStrong" numberOfLines={1}>
             {request.from.displayName ?? `@${request.from.publicShortId}`}
@@ -229,6 +246,7 @@ function RequestRow({ request, onOpen, onAccept, onReject }) {
 
 function ChatsTab({ chats, loading, onOpen }) {
   const { colors } = useTheme();
+  const router = useRouter();
 
   if (loading && chats.length === 0) {
     return <Empty icon="hourglass-outline" text="Loading…" />;
@@ -258,7 +276,14 @@ function ChatsTab({ chats, loading, onOpen }) {
               },
             ]}
           >
-            <Avatar uri={c.with.avatar} name={c.with.displayName} size={48} />
+            <Avatar
+              uri={c.with.avatar}
+              name={c.with.displayName}
+              size={48}
+              onPress={() =>
+                router.push(`/grid/${encodeURIComponent(c.with.publicShortId)}`)
+              }
+            />
             <View style={styles.rowBody}>
               <AppText variant="bodyStrong" numberOfLines={1}>
                 {c.with.displayName ?? `@${c.with.publicShortId}`}

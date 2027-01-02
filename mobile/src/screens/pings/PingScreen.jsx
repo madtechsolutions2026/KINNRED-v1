@@ -409,12 +409,20 @@ export default function ThreadScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <BackButton />
-        <View style={styles.headerCenter}>
+        <Pressable
+          style={styles.headerCenter}
+          disabled={!counterpart?.publicShortId}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${name}'s profile`}
+          onPress={() =>
+            router.push(`/grid/${encodeURIComponent(counterpart.publicShortId)}`)
+          }
+        >
           <Avatar uri={counterpart?.avatar} name={counterpart?.displayName} size={32} />
           <AppText variant="bodyStrong" numberOfLines={1}>
             {name}
           </AppText>
-        </View>
+        </Pressable>
         {counterpart ? (
           <Pressable
             onPress={onMenu}
@@ -444,7 +452,19 @@ export default function ThreadScreen() {
         </View>
       ) : mode === 'request' ? (
         <View style={styles.requestPane}>
-          <Avatar uri={counterpart?.avatar} name={counterpart?.displayName} size={72} />
+          <Avatar
+            uri={counterpart?.avatar}
+            name={counterpart?.displayName}
+            size={72}
+            onPress={
+              counterpart?.publicShortId
+                ? () =>
+                    router.push(
+                      `/grid/${encodeURIComponent(counterpart.publicShortId)}`
+                    )
+                : undefined
+            }
+          />
           <AppText variant="title" align="center">
             {name}
           </AppText>

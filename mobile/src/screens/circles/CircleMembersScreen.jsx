@@ -172,7 +172,16 @@ export default function CircleMembersScreen() {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <Avatar name={r.displayName} size={40} />
+                  <Avatar
+                    uri={r.avatar}
+                    name={r.displayName}
+                    size={40}
+                    onPress={() =>
+                      router.push(
+                        `/circles/${shortId}/people/${encodeURIComponent(r.publicShortId)}`
+                      )
+                    }
+                  />
                   <View style={styles.rowText}>
                     <AppText variant="subhead" numberOfLines={1}>
                       {r.displayName ?? `@${r.publicShortId}`}
@@ -214,7 +223,16 @@ export default function CircleMembersScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                <Avatar name={m.displayName} size={40} />
+                <Avatar
+                  uri={m.avatar}
+                  name={m.displayName}
+                  size={40}
+                  onPress={() =>
+                    router.push(
+                      `/circles/${shortId}/people/${encodeURIComponent(m.publicShortId)}`
+                    )
+                  }
+                />
                 <View style={styles.rowText}>
                   <View style={styles.nameLine}>
                     <AppText variant="subhead" numberOfLines={1}>
