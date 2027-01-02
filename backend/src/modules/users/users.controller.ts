@@ -104,6 +104,12 @@ export class UsersController {
     return this.likes.list(userId);
   }
 
+  @Get('me/likes/sent')
+  @ApiOperation({ summary: 'Profiles I have liked, newest first' })
+  mySentLikes(@CurrentUser('userId') userId: string) {
+    return this.likes.listSent(userId);
+  }
+
   @Get('me/likes/count')
   @ApiOperation({ summary: 'How many likes are new since the list was last opened' })
   myLikesCount(@CurrentUser('userId') userId: string) {

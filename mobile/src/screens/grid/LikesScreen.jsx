@@ -17,29 +17,38 @@ import { RingAvatar } from '@/components/RingAvatar';
 import { timeAgo } from '@/components/CirclePostCard';
 import { ApiError } from '@/lib/api';
 import { useRouter } from '@/lib/router';
-import { getMyLikes, likeProfile } from '@/lib/users-api';
+import { getMyLikes, getMySentLikes, likeProfile } from '@/lib/users-api';
 import { gradients, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
 /**
- * "Who liked you" (D-091), opened from the logo on the Grid. Newest first,
- * new ones marked; tap a person to open their profile, or like them back.
- * Opening the list clears the count on the logo.
+ * Likes (D-091), opened from the logo on the Grid.
+ * Two tabs:
+ *   - Liked you: people who liked your profile (like them back or open)
+ *   - You liked: profiles you have liked (open or remove your like)
  */
 export default function LikesScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const [items, setItems] = useState(null);
+  const [tab, setTab] = useState('received'); // 'received' | 'sent'
+  const [received, setReceived] = useState(null);
+  const [sent, setSent] = useState(null);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setItems(await getMyLikes());
+      const [rec, snt] = await Promise.all([
+        getMyLikes(),
+        getMySentLikes().catch(() => []),
+      ]);
+      setReceived(rec);
+      setSent(snt);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Couldn’t load your likes.');
-      setItems((cur) => cur ?? []);
+      setReceived((cur) => cur ?? []);
+      setSent((cur) => cur ?? []);
     }
   }, []);
 
@@ -49,19 +58,46 @@ export default function LikesScreen() {
 
   async function likeBack(person) {
     const next = !person.likedBack;
-    setItems((cur) =>
+    setReceived((cur) =>
       cur.map((p) => (p.publicShortId === person.publicShortId ? { ...p, likedBack: next } : p)),
     );
     try {
       await likeProfile(person.publicShortId, next);
+      if (next) {
+        setSent((cur) => {
+          const list = cur ?? [];
+          if (list.some((p) => p.publicShortId === person.publicShortId)) return list;
+          return [
+            { ...person, likedAt: new Date().toISOString(), likedBack: true },
+            ...list,
+          ];
+        });
+      } else {
+        setSent((cur) => (cur ?? []).filter((p) => p.publicShortId !== person.publicShortId));
+      }
     } catch {
-      setItems((cur) =>
+      setReceived((cur) =>
         cur.map((p) => (p.publicShortId === person.publicShortId ? { ...p, likedBack: !next } : p)),
       );
     }
   }
 
-  const newCount = (items ?? []).filter((p) => p.isNew).length;
+  async function unlikeSent(person) {
+    setSent((cur) => (cur ?? []).filter((p) => p.publicShortId !== person.publicShortId));
+    setReceived((cur) =>
+      (cur ?? []).map((p) =>
+        p.publicShortId === person.publicShortId ? { ...p, likedBack: false } : p,
+      ),
+    );
+    try {
+      await likeProfile(person.publicShortId, false);
+    } catch {
+      void load();
+    }
+  }
+
+  const items = tab === 'received' ? received : sent;
+  const newCount = (received ?? []).filter((p) => p.isNew).length;
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
@@ -71,6 +107,42 @@ export default function LikesScreen() {
           Likes
         </AppText>
         <View style={styles.headerSide} />
+      </View>
+
+      <View
+        style={[
+          styles.tabs,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        {[
+          { key: 'received', label: received?.length ? `Liked you · ${received.length}` : 'Liked you' },
+          { key: 'sent', label: sent?.length ? `You liked · ${sent.length}` : 'You liked' },
+        ].map((t) => {
+          const active = tab === t.key;
+          return (
+            <Pressable
+              key={t.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => setTab(t.key)}
+              style={[
+                styles.tab,
+                active && { backgroundColor: colors.brand },
+              ]}
+            >
+              <AppText
+                variant="footnote"
+                style={{
+                  color: active ? '#FFFFFF' : colors.textMuted,
+                  fontWeight: active ? '700' : '600',
+                }}
+              >
+                {t.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
       </View>
 
       {items === null ? (
@@ -102,16 +174,24 @@ export default function LikesScreen() {
                 <KinnredMark size={40} color="#FFFFFF" weight={2.5} />
                 <View style={styles.flex}>
                   <AppText variant="title" style={styles.white}>
-                    {items.length === 0
-                      ? 'No likes yet'
-                      : `${items.length} ${
-                          items.length === 1 ? 'person likes' : 'people like'
-                        } you`}
+                    {tab === 'received'
+                      ? items.length === 0
+                        ? 'No likes yet'
+                        : `${items.length} ${
+                            items.length === 1 ? 'person likes' : 'people like'
+                          } you`
+                      : items.length === 0
+                        ? 'No liked profiles yet'
+                        : `You liked ${items.length} ${
+                            items.length === 1 ? 'profile' : 'profiles'
+                          }`}
                   </AppText>
                   <AppText variant="footnote" style={styles.whiteSoft}>
-                    {newCount > 0
-                      ? `${newCount} new since you last looked`
-                      : 'Liking someone never unlocks their photos.'}
+                    {tab === 'received'
+                      ? newCount > 0
+                        ? `${newCount} new since you last looked`
+                        : 'Liking someone never unlocks their photos.'
+                      : 'Tap anyone to view their profile, or tap the heart to unlike.'}
                   </AppText>
                 </View>
               </LinearGradient>
@@ -125,10 +205,11 @@ export default function LikesScreen() {
           ListEmptyComponent={
             error ? null : (
               <View style={styles.empty}>
-                <AppText style={styles.emptyEmoji}>💛</AppText>
+                <AppText style={styles.emptyEmoji}>{tab === 'received' ? '💛' : '✨'}</AppText>
                 <AppText variant="footnote" color="textMuted" align="center">
-                  When someone likes your profile they’ll show up here, and you’ll get a
-                  notification.
+                  {tab === 'received'
+                    ? 'When someone likes your profile they’ll show up here, and you’ll get a notification.'
+                    : 'Profiles you like on the Grid will show up here.'}
                 </AppText>
               </View>
             )
@@ -140,11 +221,16 @@ export default function LikesScreen() {
                 styles.row,
                 {
                   backgroundColor: pressed ? colors.surfaceHover : colors.surface,
-                  borderColor: item.isNew ? colors.brand : colors.border,
+                  borderColor: tab === 'received' && item.isNew ? colors.brand : colors.border,
                 },
               ]}
             >
-              <RingAvatar uri={item.avatar} name={item.displayName} size={52} ring={item.isNew} />
+              <RingAvatar
+                uri={item.avatar}
+                name={item.displayName}
+                size={52}
+                ring={tab === 'received' && item.isNew}
+              />
               <View style={styles.flex}>
                 <View style={styles.nameRow}>
                   <AppText variant="bodyStrong" numberOfLines={1}>
@@ -156,23 +242,36 @@ export default function LikesScreen() {
                   ) : null}
                 </View>
                 <AppText variant="footnote" color="textMuted">
-                  {item.isNew ? 'New · ' : ''}liked you {timeAgo(item.likedAt, true)}
+                  {tab === 'received'
+                    ? `${item.isNew ? 'New · ' : ''}liked you ${timeAgo(item.likedAt, true)}`
+                    : item.likedBack
+                      ? `Mutual like · ${timeAgo(item.likedAt, true)}`
+                      : `Liked ${timeAgo(item.likedAt, true)}`}
                 </AppText>
               </View>
               <Pressable
-                onPress={() => void likeBack(item)}
+                onPress={() => void (tab === 'received' ? likeBack(item) : unlikeSent(item))}
                 hitSlop={10}
-                accessibilityLabel={item.likedBack ? 'Remove your like' : 'Like back'}
+                accessibilityLabel={
+                  tab === 'received'
+                    ? item.likedBack
+                      ? 'Remove your like'
+                      : 'Like back'
+                    : 'Remove your like'
+                }
                 style={[
                   styles.likeBack,
-                  { backgroundColor: item.likedBack ? colors.heart : colors.brandSoft },
+                  {
+                    backgroundColor:
+                      tab === 'sent' || item.likedBack ? colors.heart : colors.brandSoft,
+                  },
                 ]}
               >
                 <KinnredMark
                   size={20}
-                  color={item.likedBack ? '#FFFFFF' : colors.heart}
+                  color={tab === 'sent' || item.likedBack ? '#FFFFFF' : colors.heart}
                   weight={2}
-                  filled={item.likedBack}
+                  filled={tab === 'sent' || item.likedBack}
                 />
               </Pressable>
             </Pressable>
@@ -194,6 +293,22 @@ const styles = StyleSheet.create({
   },
   headerTitle: { flex: 1, textAlign: 'center' },
   headerSide: { width: 36 },
+  tabs: {
+    flexDirection: 'row',
+    marginHorizontal: spacing[5],
+    marginBottom: spacing[2],
+    padding: 4,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+  },
   loader: { marginTop: spacing[10] },
   list: { padding: spacing[5], gap: spacing[3], paddingBottom: spacing[10] },
   hero: {

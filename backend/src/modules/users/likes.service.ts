@@ -168,6 +168,66 @@ export class LikesService {
       likedBack: likedBack.has(r.likerId),
     }));
   }
+
+  /**
+   * Profiles I have liked, newest first. Honours symmetric blocks (§2.5) and
+   * photo-lock visibility (§2.1) identically to `list()`.
+   */
+  async listSent(userId: string) {
+    const rows = await this.prisma.profileLike.findMany({
+      where: { likerId: userId, liked: { suspendedAt: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        likedId: true,
+        createdAt: true,
+        liked: {
+          select: {
+            publicShortId: true,
+            isVerified: true,
+            dateOfBirth: true,
+            profile: { select: { displayName: true } },
+          },
+        },
+      },
+    });
+    const blocked = await this.blocks.blockedIdsAmong(
+      userId,
+      rows.map((r) => r.likedId),
+    );
+    const visible = rows.filter((r) => !blocked.has(r.likedId));
+    const ids = visible.map((r) => r.likedId);
+
+    const [decisions, mutual] = await Promise.all([
+      this.visibility.resolveMany(userId, ids),
+      this.prisma.profileLike.findMany({
+        where: { likedId: userId, likerId: { in: ids } },
+        select: { likerId: true },
+      }),
+    ]);
+    const likedMeBack = new Set(mutual.map((m) => m.likerId));
+    const avatars = await Promise.all(
+      visible.map(async (r) => {
+        const d = decisions.get(r.likedId);
+        if (d?.access === PhotoAccess.UNLOCKED) {
+          const photos = await this.media.listViewablePhotos(r.likedId, PhotoAccess.UNLOCKED);
+          if (photos[0] && !photos[0].blurred) return photos[0].url;
+        }
+        const a = await this.media.listViewableAesthetics(r.likedId, d?.aestheticsVisible ?? false);
+        return a[0]?.url ?? null;
+      }),
+    );
+
+    return visible.map((r, i) => ({
+      publicShortId: r.liked.publicShortId,
+      displayName: r.liked.profile?.displayName ?? null,
+      age: ageFrom(r.liked.dateOfBirth),
+      isVerified: r.liked.isVerified,
+      avatar: avatars[i],
+      likedAt: r.createdAt,
+      likedBack: likedMeBack.has(r.likedId),
+    }));
+  }
 }
 
 function ageFrom(dob: Date | null): number | null {

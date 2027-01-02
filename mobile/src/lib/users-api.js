@@ -25,4 +25,6 @@ export const likeProfile = (publicShortId, like) =>
   authedFetch(`/users/${publicShortId}/like`, { method: like ? 'POST' : 'DELETE' });
 /** Who liked me, newest first. Opening the list marks them seen. */
 export const getMyLikes = () => authedFetch('/users/me/likes');
+/** Profiles I have liked, newest first. */
+export const getMySentLikes = () => authedFetch('/users/me/likes/sent');
 export const getMyLikesCount = () => authedFetch('/users/me/likes/count');
