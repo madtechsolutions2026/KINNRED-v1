@@ -276,7 +276,27 @@ export default function PublicProfileScreen() {
             ) : (
               <View style={styles.cta}>
                 <View style={styles.ctaRow}>
-                  {/* D-091: like their profile. Never unlocks photos. */}
+                  <View style={styles.ctaMain}>
+                    {pingState === "connected" ? (
+                      <Button
+                        label="Open chat"
+                        onPress={() => router.replace("/pings")}
+                      />
+                    ) : pingState === "pending" ? (
+                      <Button
+                        label="Ping sent"
+                        variant="secondary"
+                        disabled
+                        onPress={() => {}}
+                      />
+                    ) : (
+                      <Button
+                        label="Ping"
+                        onPress={() => setComposeOpen(true)}
+                      />
+                    )}
+                  </View>
+                  {/* D-091: like their profile (right side for thumb reach). Never unlocks photos. */}
                   <Pressable
                     onPress={toggleLike}
                     accessibilityRole="button"
@@ -300,26 +320,6 @@ export default function PublicProfileScreen() {
                       filled={profile.likedByMe}
                     />
                   </Pressable>
-                  <View style={styles.ctaMain}>
-                    {pingState === "connected" ? (
-                      <Button
-                        label="Open chat"
-                        onPress={() => router.replace("/pings")}
-                      />
-                    ) : pingState === "pending" ? (
-                      <Button
-                        label="Ping sent"
-                        variant="secondary"
-                        disabled
-                        onPress={() => {}}
-                      />
-                    ) : (
-                      <Button
-                        label="Ping"
-                        onPress={() => setComposeOpen(true)}
-                      />
-                    )}
-                  </View>
                 </View>
                 {pingState === "pending" ? (
                   <AppText variant="caption" color="textFaint" align="center">
