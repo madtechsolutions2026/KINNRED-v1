@@ -135,6 +135,16 @@ export class CirclesController {
     return this.circles.update(userId, shortId, dto);
   }
 
+  @Delete(':shortId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete a circle (admin only)' })
+  remove(
+    @CurrentUser('userId') userId: string,
+    @Param('shortId') shortId: string,
+  ) {
+    return this.circles.deleteCircle(userId, shortId);
+  }
+
   @Get(':shortId/members')
   @ApiOperation({ summary: 'Active members (blocked pairs filtered out)' })
   members(

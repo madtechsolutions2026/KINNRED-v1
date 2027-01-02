@@ -39,23 +39,20 @@ export function Avatar({ uri, name, size = 64, blurred = false, onPress, editabl
         },
       ]}
     >
-      {!showImage && (
-        <LinearGradient colors={gradients.soft} style={StyleSheet.absoluteFill} />
-      )}
+      <LinearGradient colors={gradients.soft} style={StyleSheet.absoluteFill} />
+      <AppText style={[typeScale.headline, { color: palette.brownMuted, fontSize: size * 0.34 }]}>
+        {initials(name)}
+      </AppText>
       {showImage ? (
         <Image
           source={{ uri }}
-          style={{ width: size, height: size }}
+          style={[StyleSheet.absoluteFill, { width: size, height: size }]}
           contentFit="cover"
           transition={200}
           blurRadius={blurred ? 18 : 0}
           onError={() => setFailed(true)}
         />
-      ) : (
-        <AppText style={[typeScale.headline, { color: palette.brownMuted, fontSize: size * 0.34 }]}>
-          {initials(name)}
-        </AppText>
-      )}
+      ) : null}
     </View>
   );
 

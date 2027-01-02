@@ -48,29 +48,49 @@ function readPosition(options, provider, limitMs) {
   });
   return new Promise((resolve, reject) => {
     let done = false;
+    let watchId = null;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (watchId !== null) {
+        try {
+          Geolocation.clearWatch(watchId);
+        } catch {
+          // ignore cleanup errors from already-removed native listeners
+        }
+        watchId = null;
+      }
+    };
+
     // Our own deadline: the fused provider ignores `timeout` and can wait forever.
+    // Always clearWatch on timeout so PlayServicesLocationManager cannot fire a
+    // late callback into a nulled listener (fixes fatal NPE crash).
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
+      cleanup();
       reject({ code: 3, message: 'Location request timed out' });
     }, limitMs);
-    Geolocation.getCurrentPosition(
+
+    watchId = Geolocation.watchPosition(
       (pos) => {
         if (done) return;
         done = true;
-        clearTimeout(timer);
+        cleanup();
         resolve(pos);
       },
       (err) => {
         if (done) return;
         done = true;
-        clearTimeout(timer);
+        cleanup();
         reject(err);
       },
       options,
     );
   });
 }
+
+let inFlightLocation = null;
 
 /**
  * Up to three quick tries, about 20 seconds at most:
@@ -110,47 +130,53 @@ async function currentPosition() {
  * the server fuzzes it further, and low accuracy is faster and less of a
  * battery / privacy cost.
  */
-export async function getCurrentLocation() {
-  try {
-    const granted = await requestPermission();
-    if (!granted) {
-      return {
-        ok: false,
-        reason: blockedForever ? 'blocked' : 'denied',
-        message: 'Location permission is off. Enable it in Settings to see people near you.',
-      };
-    }
+export function getCurrentLocation() {
+  if (inFlightLocation) return inFlightLocation;
+  inFlightLocation = (async () => {
+    try {
+      const granted = await requestPermission();
+      if (!granted) {
+        return {
+          ok: false,
+          reason: blockedForever ? 'blocked' : 'denied',
+          message: 'Location permission is off. Enable it in Settings to see people near you.',
+        };
+      }
 
-    const pos = await currentPosition();
-    return { ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude };
-  } catch (e) {
-    // GeolocationError codes: 1 permission denied, 2 position unavailable
-    // (location services off), 3 timeout.
-    if (e?.code === 1) {
+      const pos = await currentPosition();
+      return { ok: true, lat: pos.coords.latitude, lng: pos.coords.longitude };
+    } catch (e) {
+      // GeolocationError codes: 1 permission denied, 2 position unavailable
+      // (location services off), 3 timeout.
+      if (e?.code === 1) {
+        return {
+          ok: false,
+          reason: 'denied',
+          message: 'Location permission is off. Enable it in Settings to see people near you.',
+        };
+      }
+      if (e?.code === 2) {
+        return {
+          ok: false,
+          reason: 'unavailable',
+          message: `Location services are turned off on this device.${e?.message ? `\n\n${e.message}` : ''}`,
+        };
+      }
+      if (e?.code === 3) {
+        return {
+          ok: false,
+          reason: 'timeout',
+          message: `Couldn’t find your location. Check that Location is on, move near a window, and tap Try again.${e?.detail ? `\n\n${e.detail}` : ''}`,
+        };
+      }
       return {
         ok: false,
-        reason: 'denied',
-        message: 'Location permission is off. Enable it in Settings to see people near you.',
+        reason: 'error',
+        message: e?.message || 'Couldn’t get your location.',
       };
+    } finally {
+      inFlightLocation = null;
     }
-    if (e?.code === 2) {
-      return {
-        ok: false,
-        reason: 'unavailable',
-        message: `Location services are turned off on this device.${e?.message ? `\n\n${e.message}` : ''}`,
-      };
-    }
-    if (e?.code === 3) {
-      return {
-        ok: false,
-        reason: 'timeout',
-        message: `Couldn’t find your location. Check that Location is on, move near a window, and tap Try again.${e?.detail ? `\n\n${e.detail}` : ''}`,
-      };
-    }
-    return {
-      ok: false,
-      reason: 'error',
-      message: e?.message || 'Couldn’t get your location.',
-    };
-  }
+  })();
+  return inFlightLocation;
 }

@@ -122,7 +122,7 @@ export const router = {
     whenReady(() => {
       const { chain, params } = target;
       navigationRef.dispatch(
-        CommonActions.navigate({ name: chain[0], params: nestedParams(chain, params) }),
+        CommonActions.navigate(chain[0], nestedParams(chain, params)),
       );
     });
   },

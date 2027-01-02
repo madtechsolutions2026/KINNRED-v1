@@ -31,25 +31,23 @@ export function RingAvatar({ uri, name, size = 36, ring = false, onPress }) {
   const gap = ring ? Math.max(2, Math.round(size * 0.07)) : 0;
   const inner = size - gap * 4;
 
-  const face =
-    uri && !failed ? (
-      <Image
-        source={{ uri }}
-        style={{ width: inner, height: inner, borderRadius: inner / 2 }}
-        contentFit="cover"
-        transition={150}
-        onError={() => setFailed(true)}
-      />
-    ) : (
-      <LinearGradient
-        colors={gradients.soft}
-        style={[styles.center, { width: inner, height: inner, borderRadius: inner / 2 }]}
-      >
-        <AppText style={[styles.initials, { fontSize: Math.max(11, inner * 0.36) }]}>
-          {initials(name)}
-        </AppText>
-      </LinearGradient>
-    );
+  const face = (
+    <View style={[styles.center, { width: inner, height: inner, borderRadius: inner / 2 }]}>
+      <LinearGradient colors={gradients.soft} style={StyleSheet.absoluteFill} />
+      <AppText style={[styles.initials, { fontSize: Math.max(11, inner * 0.36) }]}>
+        {initials(name)}
+      </AppText>
+      {uri && !failed ? (
+        <Image
+          source={{ uri }}
+          style={[StyleSheet.absoluteFill, { width: inner, height: inner, borderRadius: inner / 2 }]}
+          contentFit="cover"
+          transition={150}
+          onError={() => setFailed(true)}
+        />
+      ) : null}
+    </View>
+  );
 
   const body = ring ? (
     <LinearGradient

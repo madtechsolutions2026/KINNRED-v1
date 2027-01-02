@@ -53,6 +53,9 @@ export const createCircle = (input) => authedFetch('/circles', { method: 'POST',
 export const updateCircle = (shortId, input) =>
   authedFetch(`/circles/${shortId}`, { method: 'PATCH', body: input });
 
+export const deleteCircle = (shortId) =>
+  authedFetch(`/circles/${shortId}`, { method: 'DELETE' });
+
 // --- membership ---
 
 export const getMembers = (shortId) => authedFetch(`/circles/${shortId}/members`);

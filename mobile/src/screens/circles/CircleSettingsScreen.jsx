@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -15,7 +16,7 @@ import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingRow } from "@/components/SettingRow";
-import { getCircle, updateCircle, CATEGORY_LABELS } from "@/lib/circles-api";
+import { deleteCircle, getCircle, updateCircle, CATEGORY_LABELS } from "@/lib/circles-api";
 import { ApiError } from "@/lib/api";
 import { radius, spacing } from "@/theme/tokens";
 import { useTheme } from "@/theme/theme";
@@ -33,6 +34,7 @@ export default function CircleSettingsScreen() {
   const [chatEnabled, setChatEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -140,7 +142,43 @@ export default function CircleSettingsScreen() {
               label="Save changes"
               onPress={save}
               loading={saving}
-              disabled={name.trim().length < 3}
+              disabled={name.trim().length < 3 || deleting}
+            />
+
+            <View style={styles.smallGap} />
+            <Button
+              label="Delete circle"
+              variant="ghost"
+              loading={deleting}
+              disabled={saving || deleting}
+              onPress={() =>
+                Alert.alert(
+                  "Delete this circle?",
+                  "All posts, comments, messages and memberships in this circle will be permanently removed.",
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Delete",
+                      style: "destructive",
+                      onPress: async () => {
+                        setDeleting(true);
+                        setError(null);
+                        try {
+                          await deleteCircle(shortId);
+                          router.replace("/circles");
+                        } catch (e) {
+                          setError(
+                            e instanceof ApiError
+                              ? e.message
+                              : "Couldn’t delete circle."
+                          );
+                          setDeleting(false);
+                        }
+                      },
+                    },
+                  ]
+                )
+              }
             />
           </ScrollView>
         )}

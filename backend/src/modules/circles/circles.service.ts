@@ -191,6 +191,14 @@ export class CirclesService {
   }
 
   /** Admin-only edit. Tier is not editable — see UpdateCircleDto. */
+  async deleteCircle(userId: string, shortId: string) {
+    const { circle } = await this.loadForViewer(userId, shortId);
+    await this.assertAdmin(circle.id, userId);
+
+    await this.prisma.circle.delete({ where: { id: circle.id } });
+    return { deleted: true };
+  }
+
   async update(userId: string, shortId: string, dto: UpdateCircleDto) {
     const { circle } = await this.loadForViewer(userId, shortId);
     await this.assertAdmin(circle.id, userId);

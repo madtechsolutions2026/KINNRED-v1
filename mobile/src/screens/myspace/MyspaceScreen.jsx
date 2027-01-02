@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useRouter } from "@/lib/router";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import LinearGradient from "react-native-linear-gradient";
 import { Img as Image } from "@/components/Img";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
@@ -97,8 +98,8 @@ export default function MyspaceScreen() {
             onPress={() => router.push("/myspace/qr")}
           />
           <IconButton
-            icon="pencil-outline"
-            onPress={() => router.push("/myspace/edit")}
+            icon="images-outline"
+            onPress={() => router.push("/myspace/photos")}
           />
         </View>
       </View>
@@ -114,85 +115,143 @@ export default function MyspaceScreen() {
           />
         }
       >
-        {/* Hero */}
-        <View style={styles.hero}>
-          <Avatar
-            uri={cover}
-            name={p.displayName}
-            size={96}
-            editable
-            onPress={() => router.push("/myspace/photos")}
-          />
-          <View style={styles.heroText}>
-            <AppText
-              variant="title"
-              color={p.displayName ? "text" : "textFaint"}
-              numberOfLines={1}
-            >
-              {name}
-            </AppText>
-            <View style={styles.metaRow}>
-              <AppText variant="subhead" color="textMuted">
-                {p.age} · {titleCase(p.gender)}
-              </AppText>
-              {p.isVerified ? (
-                <View style={styles.verified}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={14}
-                    color={colors.success}
-                  />
-                  <AppText variant="caption" color="success">
-                    Verified
-                  </AppText>
-                </View>
-              ) : null}
+        {/* Editorial Hero Card */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View or edit photos"
+          onPress={() => router.push("/myspace/photos")}
+          style={[
+            styles.heroCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          {cover ? (
+            <Image
+              source={{ uri: cover }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, styles.heroFallback]}>
+              <Avatar uri={null} name={p.displayName} size={96} />
             </View>
-            <AppText variant="caption" color="textFaint">
-              @{p.username ?? p.publicShortId}
-            </AppText>
-            {/* D-096: your upcoming plans, titles only. */}
-            {p.plans?.length ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  marginTop: 2,
-                }}
-              >
-                <Ionicons
-                  name="calendar-outline"
-                  size={12}
-                  color={colors.brand}
-                />
-                <AppText
-                  variant="caption"
-                  color="textMuted"
-                  numberOfLines={1}
-                  style={{ flexShrink: 1 }}
-                >
-                  {p.plans.map((x) => x.title).join(" · ")}
+          )}
+          <LinearGradient
+            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.68)"]}
+            style={styles.heroScrim}
+          >
+            <View style={styles.heroScrimRow}>
+              <View style={styles.heroScrimText}>
+                <View style={styles.nameBadgeRow}>
+                  <AppText
+                    variant="title"
+                    style={styles.heroName}
+                    numberOfLines={1}
+                  >
+                    {name}
+                    {p.age ? `, ${p.age}` : ""}
+                  </AppText>
+                  {p.isVerified ? (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={18}
+                      color="#34D399"
+                    />
+                  ) : null}
+                </View>
+                <AppText variant="caption" style={styles.heroHandle}>
+                  @{p.username ?? p.publicShortId} · {titleCase(p.gender)}
                 </AppText>
               </View>
-            ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+                onPress={(e) => {
+                  e.stopPropagation();
+                  router.push("/myspace/edit");
+                }}
+                style={({ pressed }) => [
+                  styles.heroEditPill,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <AppText variant="footnote" style={styles.heroEditText}>
+                  Edit profile
+                </AppText>
+              </Pressable>
+            </View>
+          </LinearGradient>
+        </Pressable>
+
+        {/* Compact Status Pills */}
+        <View style={styles.statusPills}>
+          <Pressable
+            onPress={() => router.push("/myspace/photos")}
+            style={[
+              styles.statusPill,
+              { backgroundColor: colors.bgElevated, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="images-outline" size={14} color={colors.text} />
+            <AppText variant="caption" style={styles.statusPillText}>
+              {p.photos.length ? `${p.photos.length} Photo${p.photos.length > 1 ? "s" : ""}` : "Add photos"}
+            </AppText>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              !p.isVerified ? router.push("/myspace/verification") : undefined
+            }
+            style={[
+              styles.statusPill,
+              { backgroundColor: colors.bgElevated, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons
+              name={p.isVerified ? "shield-checkmark" : "shield-outline"}
+              size={14}
+              color={p.isVerified ? colors.success : colors.brand}
+            />
+            <AppText variant="caption" style={styles.statusPillText}>
+              {p.isVerified ? "Verified" : "Get verified"}
+            </AppText>
+          </Pressable>
+          <View
+            style={[
+              styles.statusPill,
+              { backgroundColor: colors.bgElevated, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons
+              name={p.photosLocked ? "lock-closed-outline" : "lock-open-outline"}
+              size={14}
+              color={colors.textMuted}
+            />
+            <AppText variant="caption" style={styles.statusPillText}>
+              {p.photosLocked ? "Privacy ON" : "Public"}
+            </AppText>
           </View>
         </View>
 
-        <View style={styles.actions}>
-          <Button
-            label="Edit profile"
-            variant="secondary"
-            onPress={() => router.push("/myspace/edit")}
-          />
-          <Button
-            label={
-              p.photos.length ? `Photos · ${p.photos.length}` : "Add photos"
-            }
-            variant="secondary"
-            onPress={() => router.push("/myspace/photos")}
-          />
-        </View>
+        {/* D-096: your upcoming plans, titles only. */}
+        {p.plans?.length ? (
+          <View
+            style={[
+              styles.planChipRow,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="calendar-outline" size={14} color={colors.brand} />
+            <AppText
+              variant="footnote"
+              color="textMuted"
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {p.plans.map((x) => x.title).join(" · ")}
+            </AppText>
+          </View>
+        ) : null}
 
         {!p.isVerified ? (
           <Pressable
@@ -571,12 +630,70 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 40,
     height: 40,
-    borderRadius: radius.md,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth * 2,
     alignItems: "center",
     justifyContent: "center",
   },
-  body: { paddingHorizontal: spacing[6], paddingBottom: 112 },
+  body: { paddingHorizontal: spacing[6], paddingBottom: 124 },
+  heroCard: {
+    height: 340,
+    borderRadius: 28,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+  },
+  heroFallback: { alignItems: "center", justifyContent: "center" },
+  heroScrim: {
+    paddingHorizontal: spacing[5],
+    paddingTop: spacing[9],
+    paddingBottom: spacing[5],
+  },
+  heroScrimRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: spacing[3],
+  },
+  heroScrimText: { flex: 1, gap: 2 },
+  nameBadgeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  heroName: { color: "#FFFFFF", flexShrink: 1 },
+  heroHandle: { color: "rgba(255,255,255,0.85)" },
+  heroEditPill: {
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderColor: "rgba(255,255,255,0.38)",
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing[4],
+    paddingVertical: 8,
+  },
+  heroEditText: { color: "#FFFFFF", fontWeight: "600" },
+  statusPills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing[2],
+    marginTop: spacing[4],
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    paddingHorizontal: spacing[4],
+    paddingVertical: 8,
+  },
+  statusPillText: { fontWeight: "600" },
+  planChipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[2],
+    marginTop: spacing[4],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+  },
   hero: { flexDirection: "row", gap: spacing[5], alignItems: "center" },
   heroText: { flex: 1, gap: spacing[2] },
   metaRow: { flexDirection: "row", alignItems: "center", gap: spacing[4] },

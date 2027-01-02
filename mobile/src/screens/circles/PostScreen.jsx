@@ -19,6 +19,7 @@ import { ApiError } from "@/lib/api";
 import {
   addComment,
   deleteComment,
+  deletePost,
   getComments,
   getPost,
 } from "@/lib/circles-api";
@@ -210,7 +211,42 @@ export default function PostScreen() {
         <AppText variant="headline" style={styles.headerTitle}>
           Comments
         </AppText>
-        <View style={styles.headerSide} />
+        {post?.mine ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Delete post"
+            hitSlop={10}
+            style={styles.headerSide}
+            onPress={() =>
+              Alert.alert(
+                "Delete this post?",
+                "Its photos, likes and comments are removed too.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                      try {
+                        await deletePost(shortId, postId);
+                        router.back();
+                      } catch (e) {
+                        Alert.alert(
+                          "Couldn’t delete",
+                          e instanceof ApiError ? e.message : "Try again."
+                        );
+                      }
+                    },
+                  },
+                ]
+              )
+            }
+          >
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+          </Pressable>
+        ) : (
+          <View style={styles.headerSide} />
+        )}
       </View>
 
       <KeyboardAware style={styles.flex}>

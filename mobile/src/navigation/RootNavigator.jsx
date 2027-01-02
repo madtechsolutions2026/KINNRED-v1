@@ -63,14 +63,16 @@ function useStackOptions(extra) {
     // iOS-style slide on Android too (the previous screen eases left as the
     // new one arrives), with swipe-back from anywhere on iOS.
     animation: 'ios_from_right',
-    animationDuration: 320,
+    animationDuration: 280,
     fullScreenGestureEnabled: true,
     ...extra,
   };
 }
 
 // Full-screen editors (edit profile, photos, create circle) rise from below.
-const fromBottom = { animation: 'slide_from_bottom', animationDuration: 340 };
+const fromBottom = { animation: 'slide_from_bottom', animationDuration: 300 };
+// Editorial lift transition for profile & post detail screens.
+const cardLift = { animation: 'fade_from_bottom', animationDuration: 260 };
 
 // ---- Start: where a fresh launch lands ------------------------------------
 function StartScreen() {
@@ -100,8 +102,8 @@ function GridNavigator() {
   return (
     <GridStack.Navigator screenOptions={screenOptions}>
       <GridStack.Screen name="grid/index" component={GridScreen} />
-      <GridStack.Screen name="grid/[shortId]" component={PersonScreen} />
-      <GridStack.Screen name="grid/likes" component={LikesScreen} />
+      <GridStack.Screen name="grid/[shortId]" component={PersonScreen} options={cardLift} />
+      <GridStack.Screen name="grid/likes" component={LikesScreen} options={cardLift} />
     </GridStack.Navigator>
   );
 }
@@ -126,8 +128,8 @@ function CircleNavigator({ route }) {
       <CircleStack.Screen name="chat" component={CircleChatScreen} initialParams={{ shortId }} />
       <CircleStack.Screen name="members" component={CircleMembersScreen} initialParams={{ shortId }} />
       <CircleStack.Screen name="settings" component={CircleSettingsScreen} initialParams={{ shortId }} options={fromBottom} />
-      <CircleStack.Screen name="post" component={PostScreen} initialParams={{ shortId }} />
-      <CircleStack.Screen name="person" component={PersonScreen} initialParams={{ shortId }} />
+      <CircleStack.Screen name="post" component={PostScreen} initialParams={{ shortId }} options={cardLift} />
+      <CircleStack.Screen name="person" component={PersonScreen} initialParams={{ shortId }} options={cardLift} />
     </CircleStack.Navigator>
   );
 }

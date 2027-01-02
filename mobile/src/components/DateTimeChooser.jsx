@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dayChip: { width: 64, paddingVertical: 8, paddingHorizontal: 0 },
+  dayChip: { width: 76, paddingVertical: 8, paddingHorizontal: 4 },
   minutes: { flexWrap: "wrap" },
   minuteChip: { flex: 1, minWidth: 60 },
   summary: { marginTop: 2 },
